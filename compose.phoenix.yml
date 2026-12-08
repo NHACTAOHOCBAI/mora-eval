@@ -1,0 +1,13 @@
+services:
+  phoenix:
+    image: arizephoenix/phoenix@sha256:f749fc1704bd98e94e71fa787384e3227481a4952a11ec0a48280499c1463526
+    ports:
+      - "127.0.0.1:6006:6006"
+    environment:
+      PHOENIX_WORKING_DIR: /data
+      PHOENIX_ENABLE_AUTH: "false"
+    volumes:
+      - phoenix_data:/data
+
+volumes:
+  phoenix_data:

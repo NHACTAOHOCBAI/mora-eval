@@ -1,0 +1,8 @@
+{
+  "version": "smoke-v1",
+  "documents": [
+    {"key": "doc_slide", "path": "../../mora-data/doc_slide.pdf", "pages": 57, "sha256": "18cd4e707d0a1edbd14425dd9b14580fd828bc8b2f6c94539ea825c3aec7d475"},
+    {"key": "doc_table", "path": "../../mora-data/doc_table.pdf", "pages": 19, "sha256": "37291ab419f290a65547fae13ef5cada15bc5e08236b7be1f0882d79e8d8ba8c"},
+    {"key": "doc_tech", "path": "../../mora-data/doc_tech.pdf", "pages": 27, "sha256": "18eb1da1bbcf710555a0ee6ae3031aa2d1a2d1cc0a93cca06499b7e87ec0413e"}
+  ]
+}
