@@ -133,3 +133,16 @@ Lệnh cập nhật `samples.jsonl` và `report.json` của lượt chạy. Gi�
 | `phoenix_trace_missing` | Kiểm tra Phoenix đang chạy, URL ingest kết thúc bằng `/v1/traces` và URL runner trỏ tới cùng Phoenix. Có thể tăng thời gian chờ bằng `run --trace-timeout 30`. |
 
 Parser hiện mặc định **45 giây mỗi lần gọi OpenAI**, **1.200 giây cho toàn PDF** và Spring chờ tối đa **1.260 giây** cho `/api/parse`. Khi chỉnh cấu hình, giữ `AI_PDF_PARSE_READ_TIMEOUT_SECONDS` lớn hơn `PDF_PARSE_TIMEOUT_SECONDS` để Spring có thời gian nhận kết quả cuối.
+
+## 6. Chấm Faithfulness với Ragas
+
+Cài dependency trong môi trường Python riêng cho benchmark, đặt `OPENAI_API_KEY`, sau đó chạy:
+
+```powershell
+python -m pip install -r mora-eval/requirements-ragas.txt
+python mora-eval/run_benchmark.py ragas mora-eval/results/RUN_ID --judge-model gpt-4o-mini
+```
+
+Lệnh đọc capture của từng lượt và gửi câu hỏi, câu trả lời cùng context tới OpenAI để chấm; việc này phát sinh chi phí. Chỉ dùng tài liệu được phép gửi cho nhà cung cấp. `ragas_samples.jsonl` chứa điểm và trạng thái từng câu; `ragas_report.json` chứa điểm trung bình trên các câu chấm thành công. Câu không có đáp án hoặc context được bỏ qua, lỗi được báo riêng. Điểm không thay thế chấm đúng ý hoặc kiểm tra citation. Ba câu smoke chưa đủ để kết luận chất lượng hệ thống.
+
+Các lượt benchmark tạo trước khi bổ sung `spaceId` trong `samples.jsonl` không đủ dữ liệu để xác minh capture; hãy chạy benchmark lại trước khi chấm Ragas. Kiểm thử runner không cần API key bằng `python -m unittest discover -s mora-eval/tests -v`.

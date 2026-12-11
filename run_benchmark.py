@@ -285,6 +285,7 @@ def run(api, files, cases, args):
     rows = []
     for case in cases:
         row = ask_case(api, prepared, case, args.chat_timeout)
+        row["spaceId"] = space_id
         rows.append(row)
         save_run(directory, rows)
         print(f"{case['id']} {row['requestId']} ({row['latencyMs']} ms)", flush=True)
@@ -308,6 +309,52 @@ def grade(args):
     return 0
 
 
+def ragas_grade(args):
+    from importlib.metadata import version
+    from openai import OpenAI
+    from ragas.llms import llm_factory
+    from ragas.metrics.collections import Faithfulness
+
+    if not os.getenv("OPENAI_API_KEY"):
+        raise ValueError("Set OPENAI_API_KEY for the Ragas judge.")
+    directory = args.directory.resolve()
+    rows = [json.loads(line) for line in (directory / "samples.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    scorer = Faithfulness(llm=llm_factory(args.judge_model, client=OpenAI(timeout=60, max_retries=2)))
+    results = []
+    for row in rows:
+        result = {"caseId": row["caseId"], "requestId": row["requestId"], "score": None}
+        try:
+            if not row.get("answerFound") or not row.get("answer"):
+                result.update(status="skipped", reason="no_answer")
+            else:
+                path = row.get("captureFile")
+                if not path:
+                    raise ValueError("capture_missing")
+                capture = json.loads(Path(path).read_text(encoding="utf-8"))
+                if row.get("spaceId") is None:
+                    raise ValueError("space_id_missing")
+                if capture.get("requestId") != row["requestId"] or capture.get("spaceId") != row["spaceId"]:
+                    raise ValueError("capture_mismatch")
+                contexts = [s["text"] for s in capture.get("sources", []) if isinstance(s.get("text"), str) and s["text"].strip()]
+                if not contexts:
+                    result.update(status="skipped", reason="empty_context")
+                else:
+                    score = scorer.score(user_input=row["question"], response=row["answer"], retrieved_contexts=contexts)
+                    result.update(status="scored", score=float(score.value))
+        except Exception as error:
+            result.update(status="error", reason=str(error) if isinstance(error, ValueError) and str(error) in ("capture_missing", "capture_mismatch", "space_id_missing") else type(error).__name__)
+        results.append(result)
+    scores = [r["score"] for r in results if r["status"] == "scored"]
+    summary = {"judgeModel": args.judge_model, "ragasVersion": version("ragas"), "total": len(results),
+               "scored": len(scores), "skipped": sum(r["status"] == "skipped" for r in results),
+               "errors": sum(r["status"] == "error" for r in results),
+               "meanFaithfulness": sum(scores) / len(scores) if scores else None}
+    (directory / "ragas_samples.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in results), encoding="utf-8")
+    write_json(directory / "ragas_report.json", summary)
+    print(directory / "ragas_report.json")
+    return int(summary["errors"] > 0)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--backend", default="http://127.0.0.1:8080")
@@ -326,9 +373,14 @@ def main():
     review = commands.add_parser("grade")
     review.add_argument("directory", type=Path)
     review.add_argument("grades", type=Path)
+    ragas = commands.add_parser("ragas")
+    ragas.add_argument("directory", type=Path)
+    ragas.add_argument("--judge-model", default="gpt-4o-mini")
     args = parser.parse_args()
 
     try:
+        if args.command == "ragas":
+            return ragas_grade(args)
         if args.command == "grade":
             return grade(args)
         files, cases = load_inputs()
