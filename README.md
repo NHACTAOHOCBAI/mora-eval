@@ -1,12 +1,12 @@
 # Hướng dẫn chạy smoke benchmark Mora
 
-Bộ smoke test gửi **3 câu hỏi, mỗi câu một lần** qua API chat của Spring. Runner kiểm tra phản hồi HTTP, trang trích dẫn, thời gian phản hồi và khả năng ghép từng lượt với trace Phoenix. Phần đúng ý được chấm tay theo đáp án chuẩn.
+Bộ smoke test gửi **5 câu hỏi mới, mỗi câu một lần** qua API chat của Spring. Runner kiểm tra phản hồi HTTP, trang trích dẫn, thời gian phản hồi và khả năng ghép từng lượt với trace Phoenix. Phần đúng ý được chấm tay theo đáp án chuẩn.
 
 | Case | Tài liệu | Trang PDF kỳ vọng |
 | --- | --- | --- |
-| `slide-01` | `doc_slide.pdf` | 5 |
-| `table-01` | `doc_table.pdf` | 4 |
-| `tech-01` | `doc_tech.pdf` | 5 |
+| `os-io-01`, `os-interrupt-01` | `doc_slide.pdf` | 15, 19 |
+| `rdt-timeout-01` | `doc_table.pdf` | 4 |
+| `tech-size-01`, `tech-material-01` | `doc_tech.pdf` | 4, 7 |
 
 [Ba câu hỏi và đáp án chuẩn](datasets/golden_smoke_v1.jsonl) · [Manifest ba PDF gốc](datasets/corpus_smoke_v1.json)
 
@@ -92,7 +92,7 @@ Runner xác minh ba PDF đang `READY`, xóa lịch sử trong **Space benchmark 
 | `samples.jsonl` | Câu hỏi, câu trả lời, trang kỳ vọng, citations, trạng thái HTTP, `latencyMs`, `requestId` và `traceId` của từng lượt. |
 | `mora-eval/captures/<requestId>.json` | Kết quả của pipeline, số lần tổng hợp và nguồn thực sự đưa vào bước tổng hợp. File nằm ngoài thư mục kết quả theo lượt chạy. |
 
-- **`smokePassed: true`** nghĩa là cả ba request trả HTTP 200 và ghép được với trace. Một câu báo thiếu căn cứ vẫn có thể đạt smoke.
+- **`smokePassed: true`** nghĩa là cả năm request trả HTTP 200 và ghép được với trace. Một câu báo thiếu căn cứ vẫn có thể đạt smoke.
 - **`correctCitationCases`** đếm các câu có câu trả lời và tập cặp **tài liệu–trang** khớp chính xác với đáp án. Có thêm trang ngoài tập chuẩn sẽ trượt chỉ số này.
 - **`correctAnswerAndCitationCases`** đếm câu đạt cả phần đúng ý do người chấm và phần đúng nguồn do runner kiểm tra. Trường này là `null` trước khi chấm tay.
 
@@ -143,6 +143,6 @@ python -m pip install -r mora-eval/requirements-ragas.txt
 python mora-eval/run_benchmark.py ragas mora-eval/results/RUN_ID --judge-model gpt-4o-mini
 ```
 
-Lệnh đọc capture của từng lượt và gửi câu hỏi, câu trả lời cùng context tới OpenAI để chấm; việc này phát sinh chi phí. Chỉ dùng tài liệu được phép gửi cho nhà cung cấp. `ragas_samples.jsonl` chứa điểm/trạng thái từng metric theo câu; `ragas_report.json` tổng hợp Faithfulness, Answer Relevancy, Context Precision và Context Recall. Context Precision/Recall dùng `reference_answer` có trong golden set. Câu không có đáp án hoặc context được bỏ qua; lỗi được ghi riêng theo metric. Điểm không thay thế chấm đúng ý hoặc kiểm tra citation. Ba câu smoke chưa đủ để kết luận chất lượng hệ thống.
+Lệnh đọc capture của từng lượt và gửi câu hỏi, câu trả lời cùng context tới OpenAI để chấm; việc này phát sinh chi phí. Chỉ dùng tài liệu được phép gửi cho nhà cung cấp. `ragas_samples.jsonl` chứa điểm/trạng thái từng metric theo câu; `ragas_report.json` tổng hợp Faithfulness, Answer Relevancy, Context Precision và Context Recall. Context Precision/Recall dùng `reference_answer` có trong golden set. Câu không có đáp án hoặc context được bỏ qua; lỗi được ghi riêng theo metric. Điểm không thay thế chấm đúng ý hoặc kiểm tra citation. Năm câu smoke chưa đủ để kết luận chất lượng hệ thống.
 
 Các lượt benchmark tạo trước khi bổ sung `spaceId` trong `samples.jsonl` không đủ dữ liệu để xác minh capture; hãy chạy benchmark lại trước khi chấm Ragas. Kiểm thử runner không cần API key bằng `python -m unittest discover -s mora-eval/tests -v`.

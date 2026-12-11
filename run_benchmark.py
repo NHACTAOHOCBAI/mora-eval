@@ -1,4 +1,4 @@
-"""Prepare a dedicated local Space and run the three-case Mora smoke suite."""
+"""Prepare a dedicated local Space and run the Mora smoke suite."""
 
 import argparse
 import hashlib
@@ -77,8 +77,8 @@ def load_inputs():
         files[document["key"]] = path
         pages_by_key[document["key"]] = document["pages"]
     cases = [json.loads(line) for line in DATASET.read_text(encoding="utf-8").splitlines() if line.strip()]
-    if len(cases) != 3 or len({case["id"] for case in cases}) != 3:
-        raise ValueError("Expected exactly three distinct smoke cases.")
+    if len(cases) != 5 or len({case["id"] for case in cases}) != 5:
+        raise ValueError("Expected exactly five distinct smoke cases.")
     for case in cases:
         if not isinstance(case.get("reference_answer"), str) or not case["reference_answer"].strip():
             raise ValueError(f"Missing reference_answer for {case['id']}")
@@ -157,7 +157,7 @@ def prepare(api, files, timeout):
     for key, path in files.items():
         prepared["documents"][key] = api.upload(space["id"], path)
         write_json(PREPARED, prepared)
-    print(f"Space {space['id']} created. Waiting for the three PDFs to become READY.", flush=True)
+    print(f"Space {space['id']} created. Waiting for the corpus PDFs to become READY.", flush=True)
     wait_ready(api, prepared, timeout)
     print(f"Corpus ready. Start AI with EVAL_SPACE_ID={space['id']} before running the suite.")
 
@@ -255,7 +255,7 @@ def report(run_id, rows):
         "runId": run_id, "cases": len(rows),
         "datasetHash": hashlib.sha256(DATASET.read_bytes()).hexdigest(),
         "corpusHash": hashlib.sha256(CORPUS.read_bytes()).hexdigest(),
-        "smokePassed": len(rows) == 3 and all(row.get("httpStatus") == 200 and not row.get("error")
+        "smokePassed": len(rows) == 5 and all(row.get("httpStatus") == 200 and not row.get("error")
                                              and row.get("traceStatus") == "matched" for row in rows),
         "tracesMatched": sum(row.get("traceStatus") == "matched" for row in rows),
         "correctCitationCases": sum(row.get("citationPass", False) for row in rows),
