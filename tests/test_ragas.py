@@ -21,12 +21,14 @@ class RagasTest(unittest.TestCase):
                 calls.append(kwargs)
                 if kwargs['response'] == 'error': raise RuntimeError('secret')
                 return types.SimpleNamespace(value=0.75)
+        class Metrics(types.ModuleType):
+            Faithfulness = AnswerRelevancy = LLMContextPrecisionWithReference = LLMContextRecall = Judge
         modules = {
             'openai': types.SimpleNamespace(OpenAI=lambda **kw: None),
             'ragas': types.ModuleType('ragas'),
             'ragas.llms': types.SimpleNamespace(llm_factory=lambda *a, **kw: None),
             'ragas.metrics': types.ModuleType('ragas.metrics'),
-            'ragas.metrics.collections': types.SimpleNamespace(Faithfulness=Judge),
+            'ragas.metrics.collections': Metrics('ragas.metrics.collections'),
         }
         with tempfile.TemporaryDirectory() as temp, patch.dict('sys.modules', modules), patch.dict(os.environ, {'OPENAI_API_KEY': 'test'}), patch('importlib.metadata.version', return_value='0.4.4'):
             directory = Path(temp)
@@ -35,7 +37,7 @@ class RagasTest(unittest.TestCase):
                 capture = directory / (name + '.json')
                 if name != 'missing':
                     capture.write_text(json.dumps({'requestId': name, 'spaceId': 2 if name == 'wrong_space' else 1, 'sources': [] if name == 'empty' else [{'text': 'context'}]}))
-                rows.append({'caseId': name, 'requestId': name, 'spaceId': 1, 'question': 'question', 'answerFound': name != 'refusal', 'answer': 'error' if name == 'error' else 'answer', 'captureFile': str(capture)})
+                rows.append({'caseId': name, 'requestId': name, 'spaceId': 1, 'question': 'question', 'referenceAnswer': 'reference', 'answerFound': name != 'refusal', 'answer': 'error' if name == 'error' else 'answer', 'captureFile': str(capture)})
             samples = directory / 'samples.jsonl'
             original = ''.join(json.dumps(row) + '\n' for row in rows)
             samples.write_text(original)
@@ -45,7 +47,7 @@ class RagasTest(unittest.TestCase):
             self.assertEqual([r['status'] for r in output], ['scored', 'error', 'skipped', 'skipped', 'error', 'error'])
             self.assertEqual(output[1]['reason'], 'capture_mismatch')
             self.assertEqual(calls[0]['retrieved_contexts'], ['context'])
-            self.assertEqual(json.loads((directory / 'ragas_report.json').read_text())['meanFaithfulness'], 0.75)
+            self.assertEqual(json.loads((directory / 'ragas_report.json').read_text())['metrics']['faithfulness']['mean'], 0.75)
             self.assertEqual(samples.read_text(), original)
 
 if __name__ == '__main__': unittest.main()

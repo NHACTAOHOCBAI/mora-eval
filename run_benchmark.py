@@ -80,6 +80,8 @@ def load_inputs():
     if len(cases) != 3 or len({case["id"] for case in cases}) != 3:
         raise ValueError("Expected exactly three distinct smoke cases.")
     for case in cases:
+        if not isinstance(case.get("reference_answer"), str) or not case["reference_answer"].strip():
+            raise ValueError(f"Missing reference_answer for {case['id']}")
         selected = case["selected_documents"]
         if len(selected) != 1 or selected[0] not in files:
             raise ValueError(f"Invalid document selection for {case['id']}")
@@ -171,7 +173,7 @@ def load_prepared(api, files):
 def ask_case(api, prepared, case, timeout):
     request_id = str(uuid4())
     row = {"caseId": case["id"], "requestId": request_id, "question": case["question"],
-           "expected": case["expected"], "requiredPointsPass": None}
+           "expected": case["expected"], "referenceAnswer": case["reference_answer"], "requiredPointsPass": None}
     started = monotonic()
     try:
         status, result = api.call("/api/chat/space", "POST", timeout=timeout, payload={
@@ -313,16 +315,25 @@ def ragas_grade(args):
     from importlib.metadata import version
     from openai import OpenAI
     from ragas.llms import llm_factory
-    from ragas.metrics.collections import Faithfulness
+    from ragas.metrics.collections import (
+        AnswerRelevancy, Faithfulness, LLMContextPrecisionWithReference,
+        LLMContextRecall,
+    )
 
     if not os.getenv("OPENAI_API_KEY"):
         raise ValueError("Set OPENAI_API_KEY for the Ragas judge.")
     directory = args.directory.resolve()
     rows = [json.loads(line) for line in (directory / "samples.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
-    scorer = Faithfulness(llm=llm_factory(args.judge_model, client=OpenAI(timeout=60, max_retries=2)))
+    llm = llm_factory(args.judge_model, client=OpenAI(timeout=60, max_retries=2))
+    metrics = {
+        "faithfulness": (Faithfulness(llm=llm), False),
+        "answerRelevancy": (AnswerRelevancy(llm=llm), False),
+        "contextPrecision": (LLMContextPrecisionWithReference(llm=llm), True),
+        "contextRecall": (LLMContextRecall(llm=llm), True),
+    }
     results = []
     for row in rows:
-        result = {"caseId": row["caseId"], "requestId": row["requestId"], "score": None}
+        result = {"caseId": row["caseId"], "requestId": row["requestId"], "metrics": {}}
         try:
             if not row.get("answerFound") or not row.get("answer"):
                 result.update(status="skipped", reason="no_answer")
@@ -339,16 +350,32 @@ def ragas_grade(args):
                 if not contexts:
                     result.update(status="skipped", reason="empty_context")
                 else:
-                    score = scorer.score(user_input=row["question"], response=row["answer"], retrieved_contexts=contexts)
-                    result.update(status="scored", score=float(score.value))
+                    for name, (scorer, needs_reference) in metrics.items():
+                        if needs_reference and not row.get("referenceAnswer"):
+                            result["metrics"][name] = {"status": "skipped", "reason": "missing_reference_answer"}
+                            continue
+                        try:
+                            inputs = {"user_input": row["question"], "response": row["answer"], "retrieved_contexts": contexts}
+                            if needs_reference:
+                                inputs["reference"] = row["referenceAnswer"]
+                            score = scorer.score(**inputs)
+                            result["metrics"][name] = {"status": "scored", "score": float(score.value)}
+                        except Exception as error:
+                            result["metrics"][name] = {"status": "error", "reason": type(error).__name__}
+                    statuses = [value["status"] for value in result["metrics"].values()]
+                    result["status"] = "error" if "error" in statuses else "scored"
         except Exception as error:
             result.update(status="error", reason=str(error) if isinstance(error, ValueError) and str(error) in ("capture_missing", "capture_mismatch", "space_id_missing") else type(error).__name__)
         results.append(result)
-    scores = [r["score"] for r in results if r["status"] == "scored"]
+    aggregates = {}
+    for name in metrics:
+        scores = [r["metrics"][name]["score"] for r in results if r.get("metrics", {}).get(name, {}).get("status") == "scored"]
+        aggregates[name] = {"mean": sum(scores) / len(scores) if scores else None, "scored": len(scores),
+                            "errors": sum(r.get("metrics", {}).get(name, {}).get("status") == "error" for r in results),
+                            "skipped": sum(r.get("metrics", {}).get(name, {}).get("status") == "skipped" for r in results)}
     summary = {"judgeModel": args.judge_model, "ragasVersion": version("ragas"), "total": len(results),
                "scored": len(scores), "skipped": sum(r["status"] == "skipped" for r in results),
-               "errors": sum(r["status"] == "error" for r in results),
-               "meanFaithfulness": sum(scores) / len(scores) if scores else None}
+               "errors": sum(r["status"] == "error" for r in results), "metrics": aggregates}
     (directory / "ragas_samples.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in results), encoding="utf-8")
     write_json(directory / "ragas_report.json", summary)
     print(directory / "ragas_report.json")

@@ -143,6 +143,6 @@ python -m pip install -r mora-eval/requirements-ragas.txt
 python mora-eval/run_benchmark.py ragas mora-eval/results/RUN_ID --judge-model gpt-4o-mini
 ```
 
-Lệnh đọc capture của từng lượt và gửi câu hỏi, câu trả lời cùng context tới OpenAI để chấm; việc này phát sinh chi phí. Chỉ dùng tài liệu được phép gửi cho nhà cung cấp. `ragas_samples.jsonl` chứa điểm và trạng thái từng câu; `ragas_report.json` chứa điểm trung bình trên các câu chấm thành công. Câu không có đáp án hoặc context được bỏ qua, lỗi được báo riêng. Điểm không thay thế chấm đúng ý hoặc kiểm tra citation. Ba câu smoke chưa đủ để kết luận chất lượng hệ thống.
+Lệnh đọc capture của từng lượt và gửi câu hỏi, câu trả lời cùng context tới OpenAI để chấm; việc này phát sinh chi phí. Chỉ dùng tài liệu được phép gửi cho nhà cung cấp. `ragas_samples.jsonl` chứa điểm/trạng thái từng metric theo câu; `ragas_report.json` tổng hợp Faithfulness, Answer Relevancy, Context Precision và Context Recall. Context Precision/Recall dùng `reference_answer` có trong golden set. Câu không có đáp án hoặc context được bỏ qua; lỗi được ghi riêng theo metric. Điểm không thay thế chấm đúng ý hoặc kiểm tra citation. Ba câu smoke chưa đủ để kết luận chất lượng hệ thống.
 
 Các lượt benchmark tạo trước khi bổ sung `spaceId` trong `samples.jsonl` không đủ dữ liệu để xác minh capture; hãy chạy benchmark lại trước khi chấm Ragas. Kiểm thử runner không cần API key bằng `python -m unittest discover -s mora-eval/tests -v`.
