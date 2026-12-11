@@ -12,18 +12,18 @@ Bộ smoke test gửi **3 câu hỏi, mỗi câu một lần** qua API chat củ
 
 ## 1. Chuẩn bị môi trường local
 
-Chạy các lệnh từ thư mục gốc workspace Mora trên PowerShell. Khởi động PostgreSQL, Qdrant, Spring và FastAPI theo cấu hình local của dự án. Backend cần kết nối kho tệp dùng cho môi trường thử nghiệm. AI cần có cấu hình model trong trang Admin, gồm model đọc PDF, embedding và chat. Backend và AI dùng cùng `AI_SERVICE_INTERNAL_KEY`.
+Chạy các lệnh từ thư mục gốc workspace Mora trên PowerShell, với các thư mục `mora-eval` và `mora-ai` nằm cạnh nhau. Đặt ba PDF gốc trong thư mục `mora-data` cùng cấp theo đường dẫn và SHA-256 trong [manifest](datasets/corpus_smoke_v1.json); các PDF không được bao gồm trong repo này. Khởi động PostgreSQL, Qdrant, Spring và FastAPI theo cấu hình local của dự án. Backend cần kết nối kho tệp dùng cho môi trường thử nghiệm. AI cần có cấu hình model trong trang Admin, gồm model đọc PDF, embedding và chat. Backend và AI dùng cùng `AI_SERVICE_INTERNAL_KEY`.
 
 ```powershell
 cd D:\Desktop\mora
-docker compose -f eval/compose.phoenix.yml up -d
-python eval/run_benchmark.py validate
+docker compose -f mora-eval/compose.phoenix.yml up -d
+python mora-eval/run_benchmark.py validate
 .\mora-ai\venv\Scripts\python.exe -m pip install -r mora-ai/requirements-eval.txt
 ```
 
 - Phoenix mở tại `http://127.0.0.1:6006`.
 - `validate` kiểm tra SHA-256 của ba PDF và các tham chiếu trang trong dataset. Lệnh chạy được khi chưa đăng nhập Mora.
-- Runner mặc định kết nối backend tại `http://127.0.0.1:8080`. Nếu backend local dùng cổng khác, đặt `--backend` trước lệnh con, ví dụ `python eval/run_benchmark.py --backend http://127.0.0.1:8081 prepare`. Dùng cùng URL khi chạy các lệnh sau.
+- Runner mặc định kết nối backend tại `http://127.0.0.1:8080`. Nếu backend local dùng cổng khác, đặt `--backend` trước lệnh con, ví dụ `python mora-eval/run_benchmark.py --backend http://127.0.0.1:8081 prepare`. Dùng cùng URL khi chạy các lệnh sau.
 
 ## 2. Tạo Space và chờ PDF sẵn sàng
 
@@ -33,10 +33,10 @@ python eval/run_benchmark.py validate
 $evalToken = Read-Host 'Nhập access token Mora local' -AsSecureString
 $env:MORA_EVAL_TOKEN = [System.Net.NetworkCredential]::new('', $evalToken).Password
 Remove-Variable evalToken
-python eval/run_benchmark.py prepare
+python mora-eval/run_benchmark.py prepare
 ```
 
-`prepare` tạo một Space benchmark riêng, tải cả ba PDF gốc qua API upload thật và chờ tài liệu chuyển sang `READY`. Runner lưu Space ID, ID từng tài liệu và hash corpus trong `eval/results/prepared.json`. Hãy giữ file này để dùng lại Space. Một lần chạy lại `prepare` sẽ tạo Space mới và xử lý lại toàn bộ 103 trang.
+`prepare` tạo một Space benchmark riêng, tải cả ba PDF gốc qua API upload thật và chờ tài liệu chuyển sang `READY`. Runner lưu Space ID, ID từng tài liệu và hash corpus trong `mora-eval/results/prepared.json`. Hãy giữ file này để dùng lại Space. Một lần chạy lại `prepare` sẽ tạo Space mới và xử lý lại toàn bộ 103 trang.
 
 | Trạng thái | Ý nghĩa |
 | --- | --- |
@@ -49,13 +49,13 @@ python eval/run_benchmark.py prepare
 Tiếp tục chờ nếu terminal bị đóng, đang chạy dở hoặc hết thời gian chờ của runner:
 
 ```powershell
-python eval/run_benchmark.py prepare --resume
+python mora-eval/run_benchmark.py prepare --resume
 ```
 
 Upload lại riêng các PDF đã `FAILED` trong Space đã lưu:
 
 ```powershell
-python eval/run_benchmark.py prepare --retry-failed
+python mora-eval/run_benchmark.py prepare --retry-failed
 ```
 
 Lệnh retry cập nhật ID mới trong manifest. Các bản ghi lỗi cũ được loại khỏi tập tài liệu dùng để chạy benchmark. Nếu file dài vẫn đang xử lý khi runner chạm giới hạn chờ mặc định 1.200 giây, dùng `prepare --resume --timeout 1800` để chờ thêm. Timeout của runner và timeout đọc PDF là hai cấu hình riêng.
@@ -67,7 +67,7 @@ Sau khi runner báo `Corpus ready`, ghi lại `EVAL_SPACE_ID`. Trong terminal c�
 ```powershell
 cd D:\Desktop\mora
 $env:EVAL_SPACE_ID = '13'
-$env:EVAL_CAPTURE_DIR = Join-Path (Get-Location) 'eval/captures'
+$env:EVAL_CAPTURE_DIR = Join-Path (Get-Location) 'mora-eval/captures'
 $env:EVAL_OTLP_ENDPOINT = 'http://127.0.0.1:6006/v1/traces'
 $env:RETRIEVAL_ENABLED = 'true'
 cd mora-ai
@@ -81,16 +81,16 @@ AI chỉ ghi capture cho Space được cấu hình. `EVAL_CAPTURE_DIR` phải t
 Quay lại terminal PowerShell ở thư mục gốc có `MORA_EVAL_TOKEN`:
 
 ```powershell
-python eval/run_benchmark.py run
+python mora-eval/run_benchmark.py run
 ```
 
-Runner xác minh ba PDF đang `READY`, xóa lịch sử trong **Space benchmark đã lưu** rồi gửi ba câu tuần tự với `requestId` mới. Mỗi lần chạy tạo một thư mục `eval/results/<run-id>/` riêng. Nếu request hoặc trace gặp lỗi, runner vẫn lưu báo cáo từng câu và thoát với mã 1.
+Runner xác minh ba PDF đang `READY`, xóa lịch sử trong **Space benchmark đã lưu** rồi gửi ba câu tuần tự với `requestId` mới. Mỗi lần chạy tạo một thư mục `mora-eval/results/<run-id>/` riêng. Nếu request hoặc trace gặp lỗi, runner vẫn lưu báo cáo từng câu và thoát với mã 1.
 
 | File | Nội dung |
 | --- | --- |
 | `report.json` | Kết quả smoke, số lượt ghép trace, số câu trích dẫn đúng và điểm sau khi chấm tay. |
 | `samples.jsonl` | Câu hỏi, câu trả lời, trang kỳ vọng, citations, trạng thái HTTP, `latencyMs`, `requestId` và `traceId` của từng lượt. |
-| `eval/captures/<requestId>.json` | Kết quả của pipeline, số lần tổng hợp và nguồn thực sự đưa vào bước tổng hợp. File nằm ngoài thư mục kết quả theo lượt chạy. |
+| `mora-eval/captures/<requestId>.json` | Kết quả của pipeline, số lần tổng hợp và nguồn thực sự đưa vào bước tổng hợp. File nằm ngoài thư mục kết quả theo lượt chạy. |
 
 - **`smokePassed: true`** nghĩa là cả ba request trả HTTP 200 và ghép được với trace. Một câu báo thiếu căn cứ vẫn có thể đạt smoke.
 - **`correctCitationCases`** đếm các câu có câu trả lời và tập cặp **tài liệu–trang** khớp chính xác với đáp án. Có thêm trang ngoài tập chuẩn sẽ trượt chỉ số này.
@@ -115,8 +115,8 @@ Tạo `grades.json` trong thư mục của lượt chạy, ví dụ:
 Thay `RUN_ID` bằng tên thư mục runner in ra rồi chạy:
 
 ```powershell
-$runDir = 'eval/results/RUN_ID'
-python eval/run_benchmark.py grade $runDir "$runDir/grades.json"
+$runDir = 'mora-eval/results/RUN_ID'
+python mora-eval/run_benchmark.py grade $runDir "$runDir/grades.json"
 ```
 
 Lệnh cập nhật `samples.jsonl` và `report.json` của lượt chạy. Giữ thư mục kết quả nếu muốn so sánh các lần chạy. Git bỏ qua capture và kết quả vì chúng có thể chứa văn bản trích xuất từ tài liệu.
@@ -133,5 +133,3 @@ Lệnh cập nhật `samples.jsonl` và `report.json` của lượt chạy. Gi�
 | `phoenix_trace_missing` | Kiểm tra Phoenix đang chạy, URL ingest kết thúc bằng `/v1/traces` và URL runner trỏ tới cùng Phoenix. Có thể tăng thời gian chờ bằng `run --trace-timeout 30`. |
 
 Parser hiện mặc định **45 giây mỗi lần gọi OpenAI**, **1.200 giây cho toàn PDF** và Spring chờ tối đa **1.260 giây** cho `/api/parse`. Khi chỉnh cấu hình, giữ `AI_PDF_PARSE_READ_TIMEOUT_SECONDS` lớn hơn `PDF_PARSE_TIMEOUT_SECONDS` để Spring có thời gian nhận kết quả cuối.
-#   m o r a - e v a l  
- 
