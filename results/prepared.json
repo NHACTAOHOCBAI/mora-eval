@@ -1,0 +1,14 @@
+{
+  "backend": "http://127.0.0.1:8080",
+  "spaceId": 13,
+  "documents": {
+    "doc_slide": 74,
+    "doc_table": 72,
+    "doc_tech": 75
+  },
+  "corpusHash": "fb2833b21166cb993022d5dc1365a1e19a4d16a170c859078ad399b143af0bf2",
+  "retiredDocuments": [
+    71,
+    73
+  ]
+}
