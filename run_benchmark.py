@@ -1,6 +1,7 @@
 """Prepare a dedicated local Space and run the Mora smoke suite."""
 
 import argparse
+import asyncio
 import hashlib
 import json
 import os
@@ -312,24 +313,36 @@ def grade(args):
 
 
 def ragas_grade(args):
-    from importlib.metadata import version
-    from openai import OpenAI
-    from ragas.llms import llm_factory
-    from ragas.metrics.collections import (
-        AnswerRelevancy, Faithfulness, LLMContextPrecisionWithReference,
-        LLMContextRecall,
-    )
+    return asyncio.run(ragas_grade_async(args))
+
+
+async def ragas_grade_async(args):
+    from openai import AsyncOpenAI
 
     if not os.getenv("OPENAI_API_KEY"):
         raise ValueError("Set OPENAI_API_KEY for the Ragas judge.")
+    async with AsyncOpenAI(timeout=60, max_retries=2) as client:
+        return await score_ragas_run(args, client)
+
+
+async def score_ragas_run(args, client):
+    from importlib.metadata import version
+    from ragas.embeddings.base import embedding_factory
+    from ragas.llms import llm_factory
+    from ragas.metrics.collections import (
+        AnswerRelevancy, ContextPrecisionWithReference, ContextRecall,
+        Faithfulness,
+    )
+
     directory = args.directory.resolve()
     rows = [json.loads(line) for line in (directory / "samples.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
-    llm = llm_factory(args.judge_model, client=OpenAI(timeout=60, max_retries=2))
+    llm = llm_factory(args.judge_model, client=client)
+    embeddings = embedding_factory("openai", model="text-embedding-3-small", client=client)
     metrics = {
-        "faithfulness": (Faithfulness(llm=llm), False),
-        "answerRelevancy": (AnswerRelevancy(llm=llm), False),
-        "contextPrecision": (LLMContextPrecisionWithReference(llm=llm), True),
-        "contextRecall": (LLMContextRecall(llm=llm), True),
+        "faithfulness": (Faithfulness(llm=llm), ("response", "retrieved_contexts")),
+        "answerRelevancy": (AnswerRelevancy(llm=llm, embeddings=embeddings), ("response",)),
+        "contextPrecision": (ContextPrecisionWithReference(llm=llm), ("reference", "retrieved_contexts")),
+        "contextRecall": (ContextRecall(llm=llm), ("reference", "retrieved_contexts")),
     }
     results = []
     for row in rows:
@@ -350,15 +363,13 @@ def ragas_grade(args):
                 if not contexts:
                     result.update(status="skipped", reason="empty_context")
                 else:
-                    for name, (scorer, needs_reference) in metrics.items():
-                        if needs_reference and not row.get("referenceAnswer"):
+                    inputs = {"response": row["answer"], "retrieved_contexts": contexts, "reference": row.get("referenceAnswer")}
+                    for name, (scorer, fields) in metrics.items():
+                        if "reference" in fields and not inputs["reference"]:
                             result["metrics"][name] = {"status": "skipped", "reason": "missing_reference_answer"}
                             continue
                         try:
-                            inputs = {"user_input": row["question"], "response": row["answer"], "retrieved_contexts": contexts}
-                            if needs_reference:
-                                inputs["reference"] = row["referenceAnswer"]
-                            score = scorer.score(**inputs)
+                            score = await scorer.ascore(user_input=row["question"], **{field: inputs[field] for field in fields})
                             result["metrics"][name] = {"status": "scored", "score": float(score.value)}
                         except Exception as error:
                             result["metrics"][name] = {"status": "error", "reason": type(error).__name__}
@@ -374,7 +385,7 @@ def ragas_grade(args):
                             "errors": sum(r.get("metrics", {}).get(name, {}).get("status") == "error" for r in results),
                             "skipped": sum(r.get("metrics", {}).get(name, {}).get("status") == "skipped" for r in results)}
     summary = {"judgeModel": args.judge_model, "ragasVersion": version("ragas"), "total": len(results),
-               "scored": len(scores), "skipped": sum(r["status"] == "skipped" for r in results),
+               "scored": sum(r["status"] == "scored" for r in results), "skipped": sum(r["status"] == "skipped" for r in results),
                "errors": sum(r["status"] == "error" for r in results), "metrics": aggregates}
     (directory / "ragas_samples.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in results), encoding="utf-8")
     write_json(directory / "ragas_report.json", summary)

@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import types
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 spec = importlib.util.spec_from_file_location('benchmark', Path(__file__).resolve().parents[1] / 'run_benchmark.py')
 benchmark = importlib.util.module_from_spec(spec)
@@ -17,37 +17,66 @@ class RagasTest(unittest.TestCase):
         calls = []
         class Judge:
             def __init__(self, **kwargs): pass
-            def score(self, **kwargs):
+            def record(self, **kwargs):
                 calls.append(kwargs)
-                if kwargs['response'] == 'error': raise RuntimeError('secret')
+                if kwargs.get('response') == 'error':
+                    raise RuntimeError('secret')
                 return types.SimpleNamespace(value=0.75)
+
+        class Faithfulness(Judge):
+            async def ascore(self, *, user_input, response, retrieved_contexts):
+                return self.record(response=response, retrieved_contexts=retrieved_contexts)
+
+        class AnswerRelevancy(Judge):
+            def __init__(self, *, llm, embeddings):
+                self.embeddings = embeddings
+
+            async def ascore(self, *, user_input, response):
+                return self.record(response=response)
+
+        class ContextMetric(Judge):
+            async def ascore(self, *, user_input, reference, retrieved_contexts):
+                return self.record(reference=reference, retrieved_contexts=retrieved_contexts)
+
         class Metrics(types.ModuleType):
-            Faithfulness = AnswerRelevancy = LLMContextPrecisionWithReference = LLMContextRecall = Judge
+            ContextPrecisionWithReference = ContextRecall = ContextMetric
+
+        metrics = Metrics('ragas.metrics.collections')
+        metrics.Faithfulness = Faithfulness
+        metrics.AnswerRelevancy = AnswerRelevancy
         modules = {
-            'openai': types.SimpleNamespace(OpenAI=lambda **kw: None),
+            'openai': types.SimpleNamespace(AsyncOpenAI=MagicMock()),
             'ragas': types.ModuleType('ragas'),
             'ragas.llms': types.SimpleNamespace(llm_factory=lambda *a, **kw: None),
             'ragas.metrics': types.ModuleType('ragas.metrics'),
-            'ragas.metrics.collections': Metrics('ragas.metrics.collections'),
+            'ragas.metrics.collections': metrics,
+            'ragas.embeddings': types.ModuleType('ragas.embeddings'),
+            'ragas.embeddings.base': types.SimpleNamespace(embedding_factory=lambda *a, **kw: object()),
         }
         with tempfile.TemporaryDirectory() as temp, patch.dict('sys.modules', modules), patch.dict(os.environ, {'OPENAI_API_KEY': 'test'}), patch('importlib.metadata.version', return_value='0.4.4'):
             directory = Path(temp)
             rows = []
-            for name in ('ok', 'wrong_space', 'empty', 'refusal', 'error', 'missing'):
+            for name in ('ok', 'no_reference', 'wrong_space', 'empty', 'refusal', 'error', 'missing'):
                 capture = directory / (name + '.json')
                 if name != 'missing':
                     capture.write_text(json.dumps({'requestId': name, 'spaceId': 2 if name == 'wrong_space' else 1, 'sources': [] if name == 'empty' else [{'text': 'context'}]}))
                 rows.append({'caseId': name, 'requestId': name, 'spaceId': 1, 'question': 'question', 'referenceAnswer': 'reference', 'answerFound': name != 'refusal', 'answer': 'error' if name == 'error' else 'answer', 'captureFile': str(capture)})
+                if name in ('no_reference', 'error'):
+                    rows[-1].pop('referenceAnswer')
             samples = directory / 'samples.jsonl'
             original = ''.join(json.dumps(row) + '\n' for row in rows)
             samples.write_text(original)
             result = benchmark.ragas_grade(types.SimpleNamespace(directory=directory, judge_model='test'))
             output = [json.loads(line) for line in (directory / 'ragas_samples.jsonl').read_text().splitlines()]
             self.assertEqual(result, 1)
-            self.assertEqual([r['status'] for r in output], ['scored', 'error', 'skipped', 'skipped', 'error', 'error'])
-            self.assertEqual(output[1]['reason'], 'capture_mismatch')
+            self.assertEqual([r['status'] for r in output], ['scored', 'scored', 'error', 'skipped', 'skipped', 'error', 'error'])
+            self.assertEqual(output[1]['metrics']['contextRecall']['status'], 'skipped')
+            self.assertEqual(output[2]['reason'], 'capture_mismatch')
             self.assertEqual(calls[0]['retrieved_contexts'], ['context'])
-            self.assertEqual(json.loads((directory / 'ragas_report.json').read_text())['metrics']['faithfulness']['mean'], 0.75)
+            report = json.loads((directory / 'ragas_report.json').read_text())
+            self.assertEqual(report['metrics']['faithfulness']['mean'], 0.75)
+            self.assertEqual(report['metrics']['contextRecall']['scored'], 1)
+            self.assertEqual(report['scored'], 2)
             self.assertEqual(samples.read_text(), original)
 
 if __name__ == '__main__': unittest.main()
