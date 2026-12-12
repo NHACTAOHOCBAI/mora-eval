@@ -2,7 +2,7 @@
 
 Nếu mới làm quen với benchmark, xem [hướng dẫn cho người mới](BENCHMARK_GUIDE.md) để hiểu vai trò của từng file và cách đọc kết quả của một lượt chạy thực tế.
 
-Bộ smoke test gửi **5 câu hỏi mới, mỗi câu một lần** qua API chat của Spring. Runner kiểm tra phản hồi HTTP, trang trích dẫn, thời gian phản hồi và khả năng ghép từng lượt với trace Phoenix. Phần đúng ý được chấm tay theo đáp án chuẩn.
+Bộ smoke test gửi **5 câu hỏi mới, mỗi câu một lần** qua API chat của Spring. Runner kiểm tra phản hồi HTTP, trang trích dẫn, thời gian phản hồi và khả năng ghép từng lượt với trace Phoenix. Judge OpenAI tự chấm từng ý bắt buộc.
 
 | Case | Tài liệu | Trang PDF kỳ vọng |
 | --- | --- | --- |
@@ -83,6 +83,9 @@ AI chỉ ghi capture cho Space được cấu hình. `EVAL_CAPTURE_DIR` phải t
 Quay lại terminal PowerShell ở thư mục gốc có `MORA_EVAL_TOKEN`:
 
 ```powershell
+$judgeKey = Read-Host 'Nhập OpenAI API key' -AsSecureString
+$env:OPENAI_API_KEY = [System.Net.NetworkCredential]::new('', $judgeKey).Password
+Remove-Variable judgeKey
 python eval/run_benchmark.py run
 ```
 
@@ -90,40 +93,34 @@ Runner xác minh ba PDF đang `READY`, xóa lịch sử trong **Space benchmark 
 
 | File | Nội dung |
 | --- | --- |
-| `report.json` | Kết quả smoke, số lượt ghép trace, số câu trích dẫn đúng và điểm sau khi chấm tay. |
+| `report.json` | Kết quả smoke, số lượt ghép trace, số câu trích dẫn đúng và điểm đủ ý tự động. |
 | `samples.jsonl` | Câu hỏi, câu trả lời, trang kỳ vọng, citations, trạng thái HTTP, `latencyMs`, `requestId` và `traceId` của từng lượt. |
-| `eval/captures/<requestId>.json` | Kết quả của pipeline, số lần tổng hợp và nguồn thực sự đưa vào bước tổng hợp. File nằm ngoài thư mục kết quả theo lượt chạy. |
+| `captures/<caseId>.json` | Bản sao capture trong thư mục lượt chạy, gồm số lần tổng hợp và nguồn đưa vào bước tổng hợp. `captureFile` trong mẫu tương đối với thư mục lượt chạy. AI ghi bản gốc vào `eval/captures/<requestId>.json`. |
+
+Trong Phoenix, mở trace theo `traceId` trong mẫu. Mở rộng `retrieval → evidence_round → evidence_task` để xem các trang qua từng bước tìm kiếm hoặc đọc. So sánh `output_pages` của bước tìm kiếm, `kept_pages` của tác vụ, `source_pages` của lần tổng hợp và `citation_pages` ở `finalize` để xác định trang bị loại ở đâu. Thuộc tính `mora.outcome` cho biết kết quả nghiệp vụ, kể cả khi request thành công nhưng thiếu căn cứ.
+
+Span gọi model ghi token khi có usage và `mora.estimated_cost_vnd` theo bảng giá Mora. Capture lưu các trường tương ứng trong `steps`. Sau khi cập nhật mã ghi trace, cần khởi động lại FastAPI rồi chạy một lượt mới để xem các span bổ sung.
 
 - **`smokePassed: true`** nghĩa là cả năm request trả HTTP 200 và ghép được với trace. Một câu báo thiếu căn cứ vẫn có thể đạt smoke.
 - **`correctCitationCases`** đếm các câu có câu trả lời và tập cặp **tài liệu–trang** khớp chính xác với đáp án. Có thêm trang ngoài tập chuẩn sẽ trượt chỉ số này.
-- **`correctAnswerAndCitationCases`** đếm câu đạt cả phần đúng ý do người chấm và phần đúng nguồn do runner kiểm tra. Trường này là `null` trước khi chấm tay.
+- **`correctAnswerAndCitationCases`** đếm câu đạt cả phần đúng ý do judge chấm và phần đúng nguồn do runner kiểm tra. Trường này là `null` khi vẫn còn câu chưa có kết quả chấm.
 
 Để xem vì sao một câu chậm hoặc thiếu căn cứ, mở project `mora-smoke` trong Phoenix và đối chiếu `traceId` hoặc thuộc tính span `mora.request_id` với dòng tương ứng trong `samples.jsonl`.
 
-## 5. Chấm tay và lưu điểm
+## 5. Chấm tự động và chấm lại
 
-Đọc `answer` của mỗi dòng trong `samples.jsonl` và đối chiếu với `expected.required_points`. Đánh `true` khi câu trả lời đủ các ý bắt buộc, `false` khi thiếu ý hoặc trả lời sai. Runner chấm trích dẫn riêng.
+`run` tự chấm từng `expected.required_points` bằng OpenAI. Judge mặc định là `gpt-4o-mini`. Dùng `--judge-model MODEL` để chọn model khác. Judge nhận câu hỏi, câu trả lời, đáp án tham chiếu và các ý bắt buộc. Bước này có thể phát sinh chi phí API.
 
-Tạo `grades.json` trong thư mục của lượt chạy. File phải có đúng một mục cho mỗi `caseId` trong `samples.jsonl`. Ví dụ dưới đây minh họa định dạng cho bộ smoke hiện tại. Điền lại các giá trị theo kết quả chấm của bạn.
+Xem `judge.points` trong `samples.jsonl` để đọc điểm và lý do từng ý. Câu báo thiếu căn cứ tính là trượt. Lỗi judge được ghi trong `judgeErrors`, giữ điểm câu ở `null` và làm runner thoát với mã 1.
 
-```json
-{
-  "os-io-01": true,
-  "os-interrupt-01": true,
-  "rdt-timeout-01": true,
-  "tech-size-01": false,
-  "tech-material-01": false
-}
-```
-
-Thay `RUN_ID` bằng tên thư mục runner in ra rồi chạy:
+Để chấm lại từ kết quả đã lưu, thay `RUN_ID` bằng tên thư mục của lượt chạy:
 
 ```powershell
 $runDir = 'eval/results/RUN_ID'
-python eval/run_benchmark.py grade $runDir "$runDir/grades.json"
+python eval/run_benchmark.py judge $runDir
 ```
 
-Lệnh cập nhật `samples.jsonl` và `report.json` của lượt chạy. Giữ thư mục kết quả nếu muốn so sánh các lần chạy. Git bỏ qua capture và kết quả vì chúng có thể chứa văn bản trích xuất từ tài liệu.
+Lệnh cập nhật `samples.jsonl` và `report.json` của lượt đó.
 
 ## Xử lý lỗi thường gặp
 
@@ -150,6 +147,6 @@ python -m venv eval/.venv
 
 Lệnh đọc capture của từng lượt và gửi câu hỏi, câu trả lời cùng context tới OpenAI để chấm, có thể phát sinh chi phí. Chỉ dùng tài liệu được phép gửi cho nhà cung cấp. `ragas_samples.jsonl` lưu điểm và trạng thái từng metric theo câu. `ragas_report.json` tổng hợp Faithfulness, Answer Relevancy, Context Precision và Context Recall. Hai chỉ số Context dùng `reference_answer` có trong bộ câu hỏi chuẩn.
 
-Kiểm tra `scored`, `skipped` và `errors` trước khi so điểm trung bình. Runner bỏ qua câu không có câu trả lời hoặc có context rỗng. Capture bị thiếu hoặc không khớp sẽ được ghi là lỗi. Điểm Ragas nên được đọc cùng kết quả chấm tay và tỷ lệ trích dẫn khớp. Dùng bộ smoke năm câu để phát hiện lỗi nhanh.
+Kiểm tra `scored`, `skipped` và `errors` trước khi so điểm trung bình. Runner bỏ qua câu không có câu trả lời hoặc có context rỗng. Capture bị thiếu hoặc không khớp sẽ được ghi là lỗi. Điểm Ragas nên được đọc cùng điểm đủ ý tự động và tỷ lệ trích dẫn khớp. Dùng bộ smoke năm câu để phát hiện lỗi nhanh.
 
 Các lượt benchmark tạo trước khi bổ sung `spaceId` trong `samples.jsonl` không đủ dữ liệu để xác minh capture; hãy chạy benchmark lại trước khi chấm Ragas. Kiểm thử runner không cần API key bằng `python -m unittest discover -s eval/tests -v`.

@@ -61,6 +61,8 @@ class RagasTest(unittest.TestCase):
                 if name != 'missing':
                     capture.write_text(json.dumps({'requestId': name, 'spaceId': 2 if name == 'wrong_space' else 1, 'sources': [] if name == 'empty' else [{'text': 'context'}]}))
                 rows.append({'caseId': name, 'requestId': name, 'spaceId': 1, 'question': 'question', 'referenceAnswer': 'reference', 'answerFound': name != 'refusal', 'answer': 'error' if name == 'error' else 'answer', 'captureFile': str(capture)})
+                if name == 'ok':
+                    rows[-1]['captureFile'] = capture.relative_to(directory).as_posix()
                 if name in ('no_reference', 'error'):
                     rows[-1].pop('referenceAnswer')
             samples = directory / 'samples.jsonl'

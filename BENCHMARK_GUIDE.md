@@ -2,7 +2,7 @@
 
 Benchmark này gửi 5 câu hỏi có đáp án chuẩn đến Mora qua API chat. Mỗi câu là một **case**, gồm câu hỏi, các ý bắt buộc và trang PDF dùng làm căn cứ. Runner ghi lại câu trả lời và tìm trace tương ứng trong Phoenix. Trace cho biết các bước xử lý một request, giúp điều tra khi câu trả lời chậm hoặc thiếu căn cứ.
 
-Khi đọc kết quả, hãy kiểm tra lần lượt hệ thống có trả lời được không, câu trả lời có đủ ý không, và trích dẫn có khớp trang chuẩn không. Smoke test kiểm tra HTTP và trace. Chấm tay kiểm tra đủ ý. Runner kiểm tra trích dẫn, còn Ragas chấm chất lượng câu trả lời và ngữ cảnh.
+Khi đọc kết quả, hãy kiểm tra lần lượt hệ thống có trả lời được không, câu trả lời có đủ ý không, và trích dẫn có khớp trang chuẩn không. Smoke test kiểm tra HTTP và trace. Judge OpenAI tự kiểm tra đủ ý. Runner kiểm tra trích dẫn, còn Ragas chấm chất lượng câu trả lời và ngữ cảnh.
 
 ## Các file dùng để chạy
 
@@ -56,19 +56,28 @@ cd mora-ai
 Quay lại terminal runner có `MORA_EVAL_TOKEN`. Runner mặc định gọi Spring ở cổng 8080. Nếu dùng cổng khác, đặt `--backend <URL>` trước lệnh con trong cả bước `prepare` và `run`.
 
 ```powershell
+$judgeKey = Read-Host 'Nhập OpenAI API key' -AsSecureString
+$env:OPENAI_API_KEY = [System.Net.NetworkCredential]::new('', $judgeKey).Password
+Remove-Variable judgeKey
 python eval/run_benchmark.py run
 ```
 
 Mỗi lượt chạy tạo thư mục riêng ở `eval/results/<run-id>/` và in đường dẫn báo cáo. **Lệnh `run` xóa lịch sử chat trong Space lưu ở `prepared.json` trước khi gửi các câu hỏi.** Dùng Space benchmark riêng.
 
-### Chấm tay và chạy Ragas
+### Chấm tự động và chạy Ragas
 
-Mở `samples.jsonl`, so từng `answer` với `expected.required_points`. Tạo `grades.json` gồm đúng một khóa cho mỗi `caseId` của lượt chạy. Giá trị là `true` nếu đủ ý, `false` nếu sai, thiếu ý hoặc bỏ câu. Đặt file này trong thư mục lượt chạy và thay `RUN_ID` bằng thư mục runner đã in.
+`run` tự chấm từng `expected.required_points` bằng OpenAI. Judge mặc định là `gpt-4o-mini`. Dùng `--judge-model MODEL` để chọn model khác. Judge nhận câu hỏi, câu trả lời, đáp án tham chiếu và các ý bắt buộc. Bước này có thể phát sinh chi phí API.
+
+Xem `judge.points` trong `samples.jsonl` để đọc điểm và lý do từng ý. Câu báo thiếu căn cứ tính là trượt. Lỗi judge được ghi trong `judgeErrors`, giữ điểm câu ở `null` và làm runner thoát với mã 1.
+
+Để chấm lại từ kết quả đã lưu, thay `RUN_ID` bằng tên thư mục của lượt chạy:
 
 ```powershell
 $runDir = 'eval/results/RUN_ID'
-python eval/run_benchmark.py grade $runDir "$runDir/grades.json"
+python eval/run_benchmark.py judge $runDir
 ```
+
+Lệnh cập nhật `samples.jsonl` và `report.json` của lượt đó.
 
 Nếu cần điểm Ragas, dùng môi trường Python riêng. Sau khi đặt `OPENAI_API_KEY` trong terminal, chạy các lệnh sau từ thư mục gốc. Bỏ qua bước tạo venv nếu đã có `eval/.venv`.
 
@@ -85,13 +94,13 @@ Ragas dùng câu hỏi, câu trả lời và context từ capture để chấm q
 | File sinh ra | Xem gì trong file |
 | --- | --- |
 | `results/prepared.json` | Space ID, ID tài liệu và hash corpus. Giữ file để chạy lại trên Space đã chuẩn bị. |
-| `results/<run-id>/report.json` | Smoke pass, số trace khớp, số câu có trích dẫn đúng và trạng thái chấm tay. |
-| `results/<run-id>/samples.jsonl` | Câu trả lời, trang kỳ vọng, citations, `sourcePages`, `latencyMs` và các ID để tra từng case. Đây là file dùng khi chấm tay. |
-| `captures/<requestId>.json` | Dữ liệu pipeline của request, dùng để xem ngữ cảnh tổng hợp và chấm lại Ragas. Tra file bằng `captureFile` trong mẫu. |
+| `results/<run-id>/report.json` | Smoke pass, số trace khớp, số câu có trích dẫn đúng và điểm đủ ý. |
+| `results/<run-id>/samples.jsonl` | Câu trả lời, trang kỳ vọng, citations, `sourcePages`, `latencyMs` và các ID để tra từng case. Đây là file dùng khi xem điểm từng ý. |
+| `results/<run-id>/captures/<caseId>.json` | Dữ liệu pipeline của từng câu, dùng để xem ngữ cảnh tổng hợp và chấm lại Ragas. Tra file bằng `captureFile` trong mẫu. |
 | `results/<run-id>/ragas_report.json` | Điểm trung bình, số case được chấm, bị bỏ qua và gặp lỗi. Đọc số mẫu trước khi diễn giải điểm. |
 | `results/<run-id>/ragas_samples.jsonl` | Điểm và trạng thái theo từng case. Mở khi cần tìm câu kéo điểm trung bình xuống hoặc lý do một câu bị bỏ qua. |
 
-Trong lượt `36d4c980e4974fe1bad3ebfc765a4f92`, smoke đạt và trace khớp **5/5**. Chỉ **3/5** case có `answerFound: true`. Chỉ số `correctCitationCases` là **0/5** vì ba câu có trả lời đều trích đúng trang chuẩn kèm thêm trang ngoài tập chuẩn. Runner yêu cầu tập cặp tài liệu–trang khớp chính xác. `correctAnswerAndCitationCases` vẫn là `null` vì lượt này chưa chấm tay xong.
+Trong lượt `36d4c980e4974fe1bad3ebfc765a4f92`, smoke đạt và trace khớp **5/5**. Chỉ **3/5** case có `answerFound: true`. Chỉ số `correctCitationCases` là **0/5** vì ba câu có trả lời đều trích đúng trang chuẩn kèm thêm trang ngoài tập chuẩn. Runner yêu cầu tập cặp tài liệu–trang khớp chính xác. `correctAnswerAndCitationCases` vẫn là `null` vì đây là lượt cũ chưa có điểm đủ ý.
 
 Ragas chỉ chấm ba câu có trả lời trong lượt này. Hai câu PEACH1602 bị bỏ qua với lý do `no_answer`.
 
@@ -107,9 +116,21 @@ Khi gặp câu báo thiếu căn cứ, so trang chuẩn với `sourcePages` rồ
 - **`tech-size-01`** có trang 4 trong `sourcePages` nhưng vẫn báo thiếu căn cứ. Kiểm tra đoạn đưa vào bước tổng hợp có giữ đủ tên dòng, cột L và dung sai **24 cm ±1 cm** hay không.
 - **`tech-material-01`** thiếu trang chuẩn 7 trong `sourcePages`. Bắt đầu từ bước truy xuất để xem trang chứa **0,53 m vải kaki trắng** và **74,0 m chỉ cotton trắng 60/3** đã được lập chỉ mục và xuất hiện trong các ứng viên hay chưa.
 
+### Xem đường đi của trang trong Phoenix
+
+Khởi động lại AI sau khi cập nhật mã rồi chạy một lượt benchmark mới. Trong Phoenix, mở project `mora-smoke` và tìm trace bằng `traceId` trong `samples.jsonl`. Các trace cũ giữ dữ liệu đã ghi ở thời điểm chạy.
+
+| Span | Xem gì |
+| --- | --- |
+| `chat` | Thời lượng toàn bộ xử lý ở AI và `mora.synthesis_attempts`, số lần đã gọi bước tổng hợp. |
+| `retrieval` | Thời lượng tìm hoặc đọc căn cứ và `mora.retrieved_pages`, các trang do tác vụ tìm hoặc đọc trả về trước khi gộp vào ngữ cảnh. |
+| `synthesis` | Thời lượng tạo câu trả lời, `mora.attempt` và `mora.source_pages`, các trang thực sự đưa vào lần gọi đó. |
+
+Các trang có dạng `documentId:pageNumber`. Với `tech-material-01`, nếu trang 7 vắng ngay trong `retrieval`, kiểm tra dữ liệu tìm kiếm và đọc trang. Với `tech-size-01`, nếu trang 4 có trong `retrieval` nhưng vắng trong `synthesis`, kiểm tra cách chọn ngữ cảnh. Nếu trang 4 đã vào `synthesis`, mở capture để xem đoạn trích có đủ giá trị cỡ L và dung sai không. Các bước router và kiểm tra chất lượng vẫn thuộc thời lượng `chat`. Khi chưa bật Phoenix, có thể xem thời lượng và danh sách trang trong `steps` của capture.
+
 ## Thực hành tốt khi so sánh các lượt
 
 - **Tạo một lượt gốc để đối chiếu.** Giữ cùng câu hỏi, PDF, cấu hình đánh giá và judge. So `datasetHash` và `corpusHash` trong báo cáo. Ghi lại phiên bản code, model và cấu hình retrieval, rồi đổi một yếu tố mỗi lần khi muốn xác định nguyên nhân.
 - **Đọc cả số lượng lẫn điểm.** Báo cáo tỷ lệ có câu trả lời, số case Ragas thực sự chấm, số câu đủ ý, số câu khớp trích dẫn và độ trễ. Khi điểm trung bình đổi, so từng `caseId` và xem hai lượt có chấm cùng tập câu không.
-- **Chấm tay theo cùng tiêu chí.** Dựa vào `required_points` và lưu `grades.json`. Dùng 5 câu smoke để phát hiện hồi quy nhanh. Khi cần đánh giá chất lượng chung, bổ sung bộ câu hỏi đại diện cho nhiều dạng tài liệu và nhu cầu thực tế.
+- **Giữ cùng tiêu chí chấm.** Giữ phiên bản dataset và judge khi so sánh. Dùng 5 câu smoke để phát hiện hồi quy nhanh. Khi cần đánh giá chất lượng chung, bổ sung bộ câu hỏi đại diện cho nhiều dạng tài liệu và nhu cầu thực tế.
 - **Giữ dữ liệu đủ để điều tra.** Lưu kết quả cùng capture tương ứng nếu còn cần đối chiếu hoặc chấm lại. Có thể dọn `__pycache__/` vì Python sẽ tạo lại. [`.gitignore`](.gitignore) đã bỏ qua cache, venv, capture và kết quả local.
