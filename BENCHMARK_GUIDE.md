@@ -111,10 +111,10 @@ Ragas chỉ chấm ba câu có trả lời trong lượt này. Hai câu PEACH160
 | Context Precision | 0,652 | Mức độ các đoạn liên quan được xếp trước trong ngữ cảnh truy xuất. |
 | Context Recall | 1,000 | Mức độ ngữ cảnh bao phủ đáp án tham chiếu trên ba câu được chấm. |
 
-Khi gặp câu báo thiếu căn cứ, so trang chuẩn với `sourcePages` rồi mở capture hoặc tra Phoenix bằng `traceId`.
+Khi gặp câu báo thiếu căn cứ, so trang chuẩn với `sourcePages` rồi mở capture hoặc tra Phoenix bằng `traceId`. Lượt `eec4c881453a4209b04c812c187e29d7` cho hai ví dụ sau.
 
-- **`tech-size-01`** có trang 4 trong `sourcePages` nhưng vẫn báo thiếu căn cứ. Kiểm tra đoạn đưa vào bước tổng hợp có giữ đủ tên dòng, cột L và dung sai **24 cm ±1 cm** hay không.
-- **`tech-material-01`** thiếu trang chuẩn 7 trong `sourcePages`. Bắt đầu từ bước truy xuất để xem trang chứa **0,53 m vải kaki trắng** và **74,0 m chỉ cotton trắng 60/3** đã được lập chỉ mục và xuất hiện trong các ứng viên hay chưa.
+- **`tech-size-01`** cần trang PDF 5. Trang này vắng trong các trang được giữ ở bước truy xuất và tổng hợp. Kiểm tra ứng viên truy xuất và bước giữ trang chứa dòng dài áo yếm trước, cột L và dung sai **24 cm ±1 cm**.
+- **`tech-material-01`** cần trang PDF 8. Bước tổng hợp có trang 9 về cân đối nguyên phụ liệu, còn trang 8 chứa đúng hai hàng định mức **0,53 m vải kaki trắng** và **74,0 m chỉ cotton trắng 60/3** vắng trong danh sách trang đã giữ.
 
 ### Xem đường đi của trang trong Phoenix
 
@@ -126,7 +126,7 @@ Khởi động lại AI sau khi cập nhật mã rồi chạy một lượt benc
 | `retrieval` | Thời lượng tìm hoặc đọc căn cứ và `mora.retrieved_pages`, các trang do tác vụ tìm hoặc đọc trả về trước khi gộp vào ngữ cảnh. |
 | `synthesis` | Thời lượng tạo câu trả lời, `mora.attempt` và `mora.source_pages`, các trang thực sự đưa vào lần gọi đó. |
 
-Các trang có dạng `documentId:pageNumber`. Với `tech-material-01`, nếu trang 7 vắng ngay trong `retrieval`, kiểm tra dữ liệu tìm kiếm và đọc trang. Với `tech-size-01`, nếu trang 4 có trong `retrieval` nhưng vắng trong `synthesis`, kiểm tra cách chọn ngữ cảnh. Nếu trang 4 đã vào `synthesis`, mở capture để xem đoạn trích có đủ giá trị cỡ L và dung sai không. Các bước router và kiểm tra chất lượng vẫn thuộc thời lượng `chat`. Khi chưa bật Phoenix, có thể xem thời lượng và danh sách trang trong `steps` của capture.
+Các trang có dạng `documentId:pageNumber`. Với `tech-material-01`, nếu trang 8 vắng ngay trong `retrieval`, kiểm tra dữ liệu tìm kiếm và đọc trang. Với `tech-size-01`, nếu trang 5 có trong `retrieval` nhưng vắng trong `synthesis`, kiểm tra cách chọn ngữ cảnh. Nếu trang 5 đã vào `synthesis`, mở capture để xem đoạn trích có đủ giá trị cỡ L và dung sai không. Các bước router và kiểm tra chất lượng vẫn thuộc thời lượng `chat`. Khi chưa bật Phoenix, có thể xem thời lượng và danh sách trang trong `steps` của capture.
 
 ## Thực hành tốt khi so sánh các lượt
 

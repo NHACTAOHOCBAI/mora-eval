@@ -8,9 +8,41 @@ Bộ smoke test gửi **5 câu hỏi mới, mỗi câu một lần** qua API cha
 | --- | --- | --- |
 | `os-io-01`, `os-interrupt-01` | `doc_slide.pdf` | 15, 19 |
 | `rdt-timeout-01` | `doc_table.pdf` | 4 |
-| `tech-size-01`, `tech-material-01` | `doc_tech.pdf` | 4, 7 |
+| `tech-size-01`, `tech-material-01` | `doc_tech.pdf` | 5, 8 |
 
 [Năm câu hỏi và đáp án chuẩn](datasets/golden_smoke_v1.jsonl) · [Manifest ba PDF gốc](datasets/corpus_smoke_v1.json)
+
+## Bộ đánh giá để báo cáo hội đồng
+
+[Dataset chạy bằng runner](datasets/golden_defense_v1.jsonl) và [bảng CSV để duyệt trên Excel](datasets/golden_defense_v1.csv) có cùng 60 ca. Dùng 15 ca `dev` để kiểm tra và điều chỉnh hệ thống, gồm năm câu smoke. Dùng 45 ca `test` để lấy số liệu báo cáo sau khi đã chốt cấu hình. Các trang trong nhãn là vị trí PDF tính từ 1. Ví dụ, bảng kích thước có số in 4 nằm ở trang PDF 5.
+
+| Nhóm | Dev | Test |
+| --- | ---: | ---: |
+| Tra cứu trực tiếp | 3 | 8 |
+| Đọc bảng | 3 | 8 |
+| Đọc sơ đồ | 2 | 5 |
+| Tính toán | 1 | 4 |
+| Tổng hợp | 2 | 7 |
+| Thiếu căn cứ | 3 | 8 |
+| Câu hỏi nối tiếp | 1 | 5 |
+
+Cột bằng chứng trong CSV chỉ rõ ô bảng, đoạn chữ hoặc phần sơ đồ để người duyệt đối chiếu. Trước lượt chạy báo cáo, nhờ người thứ hai rà đáp án và các trang nguồn trong tập test. Khi chốt bộ đề, lưu hash dataset cùng hash corpus và cấu hình model trong báo cáo. Dùng cùng bộ đề nếu chạy lại để so sánh cấu hình.
+
+Sau khi chuẩn bị Space, bật capture và cấu hình token cùng judge như các mục bên dưới, chạy từ thư mục gốc Mora.
+
+```powershell
+$defenseDataset = 'eval/datasets/golden_defense_v1.jsonl'
+python eval/run_benchmark.py validate --dataset $defenseDataset
+python eval/run_benchmark.py run --dataset $defenseDataset --split dev
+python eval/run_benchmark.py run --dataset $defenseDataset --split test
+```
+
+Runner xóa lịch sử và tóm tắt trong Space benchmark trước từng ca của dataset tùy chọn. Ca nối tiếp gửi lịch sử chuẩn trong request, giúp đo việc hiểu câu hỏi nối tiếp với cùng ngữ cảnh đầu vào. Mỗi mục `expected.evidence` là một nhóm bằng chứng bắt buộc. Trong một mục, chỉ cần trích một trong các trang tương đương được liệt kê. Tách thành nhiều mục khi câu cần nhiều trang để đủ căn cứ. Runner kiểm tra trang dẫn có bao phủ các nhóm và tài liệu dẫn thuộc phạm vi đã chọn. Các trang dẫn thêm trong phạm vi được chấp nhận.
+
+- Lấy số đạt và mẫu số từ `quality`, `byCategory` và `bySelectedDocument`. Với câu có đáp án, đọc `correctContentCases`, `correctCitationCases` và `correctAnswerAndCitationCases` trên `answerCases`. Nhóm theo tài liệu tính theo tài liệu được chọn, vì vậy ca chọn nhiều PDF xuất hiện trong nhiều nhóm.
+- Với ca thiếu căn cứ, đọc `correctInsufficientEvidenceCases` và `unexpectedAnswerCases` trên `insufficientEvidenceCases`. Ca đạt cần báo giới hạn phù hợp, có `answerFound: false` và không kèm trích dẫn. Số chưa chấm được suy ra từ các trường `reviewedAnswerCases` và `reviewedInsufficientEvidenceCases`.
+- Báo tỷ lệ ghép trace từ `tracesMatched / cases`, và p50/p95 từ `latencyMs` trên các request chat thành công. `executionPassed` đo tình trạng HTTP và trace. Nếu dùng Ragas, ghi số ca thực sự được chấm bên cạnh điểm trung bình.
+- Khi trình bày trước hội đồng, có thể mở `test-neck-width` để minh họa đọc bảng, `test-timer-two-domains` để minh họa tổng hợp hai PDF và `test-scope-size` để minh họa giới hạn phạm vi. Trình bày câu trả lời thực tế cùng PDF và trace, kể cả khi một ca trượt.
 
 ## 1. Chuẩn bị môi trường local
 

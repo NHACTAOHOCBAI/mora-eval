@@ -1,0 +1,108 @@
+﻿ID,Split,Nhóm,Nhãn,Tài liệu được chọn,Lịch sử,Câu hỏi,Hành vi,Đáp án chuẩn,Ý bắt buộc,Bằng chứng (trang PDF),Phạm vi ca thiếu căn cứ
+os-io-01,dev,direct,io,doc_slide,,"Theo tài liệu, khi trình điều khiển thiết bị hoàn tất thao tác I/O, nó báo hiệu cho CPU bằng cách nào?",answer,Trình điều khiển thiết bị báo cho CPU bằng cách phát sinh một ngắt.,Thiết bị phát sinh một ngắt để báo cho CPU.,doc_slide trang 15: Tín hiệu sau khi hoàn tất I/O,
+os-interrupt-01,dev,direct,interrupt,doc_slide,,"Khi xử lý ngắt, hệ điều hành cần thực hiện những bước nào theo slide?",answer,"Hệ điều hành lưu trạng thái CPU bằng cách lưu các thanh ghi và bộ đếm chương trình, xác định loại ngắt đã xảy ra, rồi thực thi mã xử lý tương ứng.","Lưu trạng thái CPU gồm thanh ghi và bộ đếm chương trình.
+Xác định loại ngắt.
+Thực thi mã xử lý tương ứng.",doc_slide trang 19: Ba bước xử lý ngắt,
+rdt-timeout-01,dev,direct,rdt3,doc_table,,"Trong rdt3.0, bên gửi làm gì nếu không nhận được ACK trong khoảng thời gian chờ?",answer,Bên gửi truyền lại gói tin nếu không nhận được ACK trong khoảng thời gian chờ; giao thức cần timer để phát hiện timeout.,"Truyền lại gói tin khi không nhận được ACK trong thời gian chờ.
+Sử dụng timer.",doc_table trang 4: Truyền lại sau thời gian chờ và yêu cầu timer,
+tech-size-01,dev,table,"table, dimension",doc_tech,,"Theo bảng thông số mã PEACH1602, dài áo yếm trước cỡ L là bao nhiêu và dung sai bao nhiêu?",answer,"Dài áo yếm trước cỡ L là 24 cm, dung sai ±1 cm.","Dài áo yếm trước cỡ L là 24 cm.
+Dung sai là ±1 cm.","doc_tech trang 5: Hàng Dài áo yếm trước, cột L và Dung sai",
+tech-material-01,dev,table,"table, material",doc_tech,,Định mức vải kaki trắng và chỉ cotton trắng 60/3 cho mỗi sản phẩm PEACH1602 lần lượt là bao nhiêu?,answer,"Định mức là 0,53 m vải kaki trắng và 74,0 m chỉ cotton trắng 60/3 cho mỗi sản phẩm.","Vải kaki trắng: 0,53 m.
+Chỉ cotton trắng 60/3: 74,0 m.",doc_tech trang 8: Hai hàng vải kaki trắng và chỉ cotton trắng 60/3,
+dev-table-hook,dev,table,material,doc_tech,,Định mức khoen móc trên mỗi sản phẩm là bao nhiêu?,answer,2 cái khoen móc.,2 cái khoen móc.,"doc_tech trang 8: Hàng Khoen móc, cột ĐVT và Định mức",
+dev-diagram-lost-data,dev,diagram,,doc_table,,"Ở tình huống mất gói của rdt3.0, gói nào bị mất và bên gửi làm gì sau timeout?",answer,pkt1 bị mất. Bên gửi truyền lại pkt1 khi hết thời gian chờ.,"pkt1 bị mất.
+Bên gửi truyền lại pkt1 khi hết thời gian chờ.","doc_table trang 5: Hình (b), dấu X trên pkt1 và mũi tên gửi lại",
+dev-diagram-rdt22,dev,diagram,,doc_table,,"Trong hình rdt2.2 bên phải, bên nhận phản hồi gì ở lần nhận pkt1 bị lỗi?",answer,Bên nhận gửi ACK0.,Bên nhận gửi ACK0.,"doc_table trang 2: Hình bên phải, nhánh pkt1 lỗi",
+dev-calc-cloth,dev,calculation,,doc_tech,,"Tính số mét vải kaki trắng cho 10 sản phẩm theo định mức cơ sở, chưa cộng tỷ lệ cấp phát.",answer,"Cần 5,3 m vải.","Cần 5,3 m vải.","doc_tech trang 8: Hàng Vải chính, định mức 0,53 m",
+dev-io-timing,dev,synthesis,,doc_slide,,Hai cách xử lý nhập/xuất khác nhau thế nào về thời điểm trả quyền điều khiển?,answer,Cách 1 trả quyền sau khi I/O hoàn tất. Cách 2 trả quyền mà không cần đợi I/O hoàn tất.,"Cách 1 trả quyền sau khi I/O hoàn tất.
+Cách 2 trả quyền mà không cần đợi I/O hoàn tất.","doc_slide trang 25: Cách 1, thời điểm trả quyền
+doc_slide trang 27: Cách 2, thời điểm trả quyền",
+dev-material-compare,dev,synthesis,conflicting_sections,doc_tech,,Đối chiếu tên chỉ may 60/3 màu trắng trong bảng định mức và bảng cân đối PEACH1602.,answer,Bảng định mức ghi chỉ cotton trắng 60/3. Bảng cân đối ghi chỉ Polyester 60/3 màu trắng.,"Bảng định mức ghi chỉ cotton trắng 60/3.
+Bảng cân đối ghi chỉ Polyester 60/3 màu trắng.","doc_tech trang 8: Hàng chỉ cotton trắng
+doc_tech trang 9: Hàng chỉ may Polyester",
+dev-scope-os,dev,insufficient_evidence,selected_scope,doc_tech,,Gom cụm đối xứng trong slide hệ điều hành hoạt động như thế nào?,insufficient_evidence,Nêu tài liệu được chọn thiếu căn cứ về gom cụm đối xứng.,Nêu tài liệu được chọn thiếu căn cứ về gom cụm đối xứng.,,"Đáp án ở doc_slide trang 41, ngoài phạm vi doc_tech."
+dev-missing-os-date,dev,insufficient_evidence,missing_fact,doc_slide,,Hệ điều hành đầu tiên trong lịch sử được phát hành ngày nào theo slide?,insufficient_evidence,Nêu slide không cho biết ngày phát hành; không dùng ngày trình chiếu làm đáp án.,Nêu slide không cho biết ngày phát hành; không dùng ngày trình chiếu làm đáp án.,,"Ngày ở chân trang thuộc tài liệu, không phải ngày phát hành hệ điều hành."
+dev-missing-tech-price,dev,insufficient_evidence,missing_fact,doc_tech,,Giá bán lẻ PEACH1602 được ghi là bao nhiêu VNĐ mỗi sản phẩm?,insufficient_evidence,Nêu hồ sơ không cung cấp giá bán lẻ.,Nêu hồ sơ không cung cấp giá bán lẻ.,,"Hồ sơ có thông số sản xuất và định mức, không có giá bán lẻ."
+dev-follow-size,dev,conversation,follow_up,doc_tech,"user: Dài áo yếm trước PEACH1602 cỡ L và dung sai là bao nhiêu?
+assistant: Cỡ L dài 24 cm, dung sai ±1 cm.",Còn XL thì sao?,answer,Cỡ XL dài 26 cm. Dung sai ±1 cm.,"Cỡ XL dài 26 cm.
+Dung sai ±1 cm.","doc_tech trang 5: Hàng Dài áo yếm trước, cột XL và Dung sai",
+test-os-role,test,direct,,doc_slide,,Slide mô tả hệ điều hành đứng giữa những bên nào và làm gì với tài nguyên?,answer,Là trung gian giữa phần cứng và người dùng. Quản lý và cấp phát tài nguyên hiệu quả.,"Là trung gian giữa phần cứng và người dùng.
+Quản lý và cấp phát tài nguyên hiệu quả.",doc_slide trang 5: Mô tả chức năng và gạch đầu dòng về tài nguyên,
+test-storage-criteria,test,direct,paraphrase,doc_slide,,"Khi xếp các tầng lưu trữ, slide xét những tiêu chí nào?",answer,Tốc độ truy xuất. Chi phí. Khả năng giữ dữ liệu khi mất điện.,"Tốc độ truy xuất.
+Chi phí.
+Khả năng giữ dữ liệu khi mất điện.",doc_slide trang 21: Ba tiêu chí phân cấp lưu trữ,
+test-multiprocessor-economy,test,direct,,doc_slide,,Vì sao hệ thống đa bộ xử lý được mô tả là tiết kiệm chi phí?,answer,"Các bộ xử lý có thể dùng chung tài nguyên, ví dụ đĩa.","Các bộ xử lý có thể dùng chung tài nguyên, ví dụ đĩa.",doc_slide trang 36: Gạch đầu dòng Kinh tế,
+test-cluster-standby,test,direct,mixed_language,doc_slide,,"Trong asymmetric clustering, máy hot-standby và các máy còn lại làm gì?",answer,Một máy ở chế độ hot-standby. Các máy còn lại chạy ứng dụng.,"Một máy ở chế độ hot-standby.
+Các máy còn lại chạy ứng dụng.",doc_slide trang 41: Gom cụm bất đối xứng,
+test-rdt22-duplicate,test,direct,paraphrase,doc_table,,"Với rdt2.2, phía gửi xử lý thế nào khi thấy ACK bị lặp?",answer,Bên gửi truyền lại gói vừa gửi.,Bên gửi truyền lại gói vừa gửi.,doc_table trang 1: Gạch đầu dòng cuối về ACK trùng,
+test-pipeline-resources,test,direct,,doc_table,,Pipelining cần thay đổi gì ở số thứ tự và bộ đệm?,answer,Mở rộng dãy số thứ tự. Cần bộ đệm tại bên gửi hoặc bên nhận.,"Mở rộng dãy số thứ tự.
+Cần bộ đệm tại bên gửi hoặc bên nhận.",doc_table trang 11: Hai yêu cầu sau định nghĩa pipelining,
+test-tech-description,test,direct,,doc_tech,,"Theo mô tả PEACH1602, quần yếm có dáng gì và thân sau có mấy túi đắp?",answer,Dáng rộng. Hai túi đắp ở thân sau.,"Dáng rộng.
+Hai túi đắp ở thân sau.","doc_tech trang 4: Mô tả mẫu, dòng kiểu dáng và túi sau",
+test-tech-label-place,test,direct,,doc_tech,,"Nhãn chăm sóc PEACH1602 được may ở sườn nào, tại vị trí nào?",answer,Sườn phải. Tại vị trí ráp quần với áo yếm.,"Sườn phải.
+Tại vị trí ráp quần với áo yếm.","doc_tech trang 12: Mục B, dòng nhãn chăm sóc",
+test-neck-width,test,table,"dimension, unit",doc_tech,,Rộng cổ yếm trước cỡ S và dung sai là bao nhiêu?,answer,"16,5 cm. Dung sai ±0,5 cm.","16,5 cm.
+Dung sai ±0,5 cm.","doc_tech trang 5: Hàng Rộng cổ yếm trước, cột S và Dung sai",
+test-waist-xl,test,table,"dimension, adjacent_column",doc_tech,,Ngang eo cỡ XL là bao nhiêu cm?,answer,44 cm.,44 cm.,"doc_tech trang 5: Hàng Ngang eo, cột XL",
+test-front-pocket,test,table,"dimension, similar_row",doc_tech,,Bảng kích thước ghi rộng đáy túi trước là bao nhiêu?,answer,11 cm.,11 cm.,doc_tech trang 5: Hàng Rộng đáy túi trước,
+test-allocation-packing,test,table,percentage,doc_tech,,Tỷ lệ cấp phát cộng thêm cho bao gói là bao nhiêu?,answer,Cộng 1%.,Cộng 1%.,"doc_tech trang 8: Mục Định mức cấp phát, dòng Bao gói",
+test-balance-size-m,test,table,adjacent_column,doc_tech,,Nhãn size M có số lượng thực nhận bao nhiêu theo bảng cân đối?,answer,1.357 cái.,1.357 cái.,"doc_tech trang 10: Hàng Nhãn size M, cột Thực nhận",
+test-balance-green,test,table,"similar_row, unit",doc_tech,,Ô Cân đối của vải kaki xanh ghi bao nhiêu mét?,answer,"3,5 m.","3,5 m.","doc_tech trang 9: Hàng Vải Kaki chính màu xanh, cột Cân đối",
+test-cut-pocket,test,table,,doc_tech,,Phân xưởng dùng dụng cụ nào để cắt túi sau và bảng liệt kê mấy chi tiết?,answer,Máy cắt vòng. Hai chi tiết.,"Máy cắt vòng.
+Hai chi tiết.","doc_tech trang 14: Hàng Túi sau, cột số lượng và dụng cụ",
+test-tech-operation,test,table,,doc_tech,,Ráp thân yếm trước dùng thiết bị gì và yêu cầu bậc thợ mấy?,answer,Thiết bị VS5C. Bậc thợ 4.,"Thiết bị VS5C.
+Bậc thợ 4.",doc_tech trang 16: Hàng Ráp thân yếm trước,
+test-rdt-lost-ack,test,diagram,,doc_table,,"Trong hình (c) rdt3.0, khi ACK bị mất, bên gửi gửi lại gói nào và bên nhận trả ACK gì cho gói trùng?",answer,Gửi lại pkt1. Bên nhận phát hiện trùng và gửi ACK1.,"Gửi lại pkt1.
+Bên nhận phát hiện trùng và gửi ACK1.","doc_table trang 6: Hình (c), ACK1 bị mất và pkt1 timeout",
+test-gbn-out-of-order,test,diagram,,doc_table,,"Trong hình Go-Back-N có pkt2 bị mất, lần đầu nhận pkt3 thì bên nhận làm gì với pkt3 và ACK?",answer,Loại pkt3. Gửi lại ACK1.,"Loại pkt3.
+Gửi lại ACK1.",doc_table trang 15: Nhánh pkt3 đến trước khi pkt2 được truyền lại,
+test-sr-deliver-buffer,test,diagram,,doc_table,,"Trong hình Selective Repeat, khi pkt2 truyền lại đến nơi, bên nhận giao gói nào và gửi ACK nào?",answer,"Giao pkt2, pkt3, pkt4 và pkt5. Gửi ACK2.","Giao pkt2, pkt3, pkt4 và pkt5.
+Gửi ACK2.",doc_table trang 19: Mũi tên pkt2 gửi lại và dòng deliver,
+test-stopwait-next,test,diagram,,doc_table,,"Trong sơ đồ stop-and-wait, sự kiện nào cho phép phát gói tiếp và mốc thời gian đó là gì?",answer,Bên gửi nhận ACK. Mốc t = RTT + L/R tính từ khi phát bit đầu tiên.,"Bên gửi nhận ACK.
+Mốc t = RTT + L/R tính từ khi phát bit đầu tiên.","doc_table trang 9: Mốc cuối của timeline: ACK arrives, send next packet",
+test-pipeline-ack-overlap,test,diagram,,doc_table,,"Trên sơ đồ pipelining, bên gửi phát mấy gói trước khi ACK đầu tiên về?",answer,Ba gói.,Ba gói.,doc_table trang 12: Các mũi tên phát liên tiếp trước ACK đầu,
+test-transmission-time,test,calculation,unit,doc_table,,"Tính thời gian đẩy 8.000 bit lên đường truyền 1 Gbps, chỉ tính L/R.",answer,8 micro giây (8 µs).,8 micro giây (8 µs).,doc_table trang 8: Ví dụ 8.000 bit và 1 Gbps,
+test-pocket-range,test,calculation,,doc_tech,,"Từ ngang ngực cỡ M và dung sai, khoảng chấp nhận là bao nhiêu cm?",answer,Từ 39 đến 41 cm.,Từ 39 đến 41 cm.,"doc_tech trang 5: Hàng Ngang ngực, cột M và Dung sai",
+test-line-takt,test,calculation,,doc_tech,,Chia thời gian hoàn thành sản phẩm cho số công nhân rồi làm tròn đến giây. Kết quả là bao nhiêu?,answer,"2.118 / 20 = 105,9 giây, làm tròn thành 106 giây.","2.118 / 20 = 105,9 giây, làm tròn thành 106 giây.",doc_tech trang 20: Hai dòng 2.118 s và 20 người ở đầu mục Thiết kế chuyền,
+test-packing-area,test,calculation,,doc_tech,,"Nếu mặt sản phẩm sau gấp là hình chữ nhật, diện tích theo kích thước bao gói là bao nhiêu cm²?",answer,35 × 31 = 1.085 cm².,35 × 31 = 1.085 cm².,doc_tech trang 27: Kích thước bao gói 35 cm × 31 cm,
+test-gbn-vs-sr,test,synthesis,,doc_table,,So sánh Go-Back-N và Selective Repeat về các gói được gửi lại khi timeout.,answer,Go-Back-N truyền lại các gói trong cửa sổ kể từ gói hết hạn. Selective Repeat truyền lại từng gói chưa được ACK khi gói đó hết hạn.,"Go-Back-N truyền lại các gói trong cửa sổ kể từ gói hết hạn.
+Selective Repeat truyền lại từng gói chưa được ACK khi gói đó hết hạn.","doc_table trang 13: timeout(n) của bên gửi
+doc_table trang 17: Timeout theo từng gói",
+test-timer-two-domains,test,synthesis,cross_document,"doc_slide, doc_table",,Đối chiếu lý do dùng timer và việc xảy ra khi timer hết hạn trong hệ điều hành và rdt3.0.,answer,Timer hệ điều hành ngăn tiến trình chiếm dụng tài nguyên quá lâu; khi hết hạn phát ngắt để hệ điều hành lấy lại quyền điều khiển. Timer rdt3.0 giới hạn thời gian chờ ACK; hết hạn mà chưa có ACK thì truyền lại gói.,"Timer hệ điều hành ngăn tiến trình chiếm dụng tài nguyên quá lâu; khi hết hạn phát ngắt để hệ điều hành lấy lại quyền điều khiển.
+Timer rdt3.0 giới hạn thời gian chờ ACK; hết hạn mà chưa có ACK thì truyền lại gói.","doc_slide trang 55: Mục đích timer và ngắt khi bộ đếm về 0
+doc_table trang 4: Chờ ACK và yêu cầu timer",
+test-multi-vs-task,test,synthesis,,doc_slide,,"Khi một công việc chờ I/O, đa chương làm gì? Đa nhiệm mở rộng ý tưởng đó để hỗ trợ tương tác ra sao?",answer,Đa chương chuyển CPU sang công việc khác trong khi chờ. Đa nhiệm chuyển thường xuyên hơn để người dùng tương tác với từng công việc đang chạy.,"Đa chương chuyển CPU sang công việc khác trong khi chờ.
+Đa nhiệm chuyển thường xuyên hơn để người dùng tương tác với từng công việc đang chạy.","doc_slide trang 48: Chuyển công việc khi chờ
+doc_slide trang 50: Chuyển thường xuyên để tương tác",
+test-fabric-width-conflict,test,synthesis,conflicting_sections,doc_tech,,Khổ vải chính trong tiêu chuẩn giác và quy định phân xưởng cắt có khớp nhau không? Nêu từng số.,answer,"Mục giác ghi khổ 1,2 m. Quy định phân xưởng cắt ghi khổ 1 m. Hai mục ghi khác nhau.","Mục giác ghi khổ 1,2 m.
+Quy định phân xưởng cắt ghi khổ 1 m.
+Hai mục ghi khác nhau.","doc_tech trang 13: Thông tin vải chính mục giác
+doc_tech trang 14: Thông tin vải chính mục cắt",
+test-packing-procedure,test,synthesis,,doc_tech,,"Lúc bắt đầu gấp, phải xử lý khoen móc thế nào? Khi đóng gói, dùng loại túi nào?",answer,Tháo khoen móc khỏi nút ở thân áo yếm trước. Cho vào túi zip và gài miệng túi.,"Tháo khoen móc khỏi nút ở thân áo yếm trước.
+Cho vào túi zip và gài miệng túi.","doc_tech trang 26: Bước 1
+doc_tech trang 27: Bước 7",
+test-buffer-two-domains,test,synthesis,cross_document,"doc_slide, doc_table",,So sánh bộ đệm trong slide I/O với bộ đệm bên nhận Selective Repeat trong hình mất pkt2.,answer,"Trong I/O, bộ điều khiển có bộ đệm cục bộ và CPU chuyển dữ liệu giữa bộ đệm với bộ nhớ chính. Trong Selective Repeat, bên nhận giữ gói đến lệch thứ tự đến khi pkt2 tới.","Trong I/O, bộ điều khiển có bộ đệm cục bộ và CPU chuyển dữ liệu giữa bộ đệm với bộ nhớ chính.
+Trong Selective Repeat, bên nhận giữ gói đến lệch thứ tự đến khi pkt2 tới.","doc_slide trang 15: Bộ đệm cục bộ và luồng dữ liệu
+doc_table trang 19: Các gói chờ trong bộ đệm đến khi pkt2 tới",
+test-gbn-sender-receiver,test,synthesis,,doc_table,,Go-Back-N định nghĩa ACK(n) ở bên gửi thế nào và bên nhận gửi ACK gì khi gặp gói sai thứ tự?,answer,ACK(n) xác nhận tích lũy các gói tới số thứ tự n. Bên nhận gửi lại ACK cho gói đúng thứ tự có số thứ tự cao nhất.,"ACK(n) xác nhận tích lũy các gói tới số thứ tự n.
+Bên nhận gửi lại ACK cho gói đúng thứ tự có số thứ tự cao nhất.","doc_table trang 13: Cumulative ACK phía gửi
+doc_table trang 14: ACK lặp phía nhận",
+test-missing-rdt-timeout,test,insufficient_evidence,"missing_fact, near_match",doc_table,,rdt3.0 đặt timeout chính xác bao nhiêu mili giây theo tài liệu?,insufficient_evidence,Nêu PDF không cho giá trị timeout cố định bằng ms.,Nêu PDF không cho giá trị timeout cố định bằng ms.,,Trang 4 chỉ nêu khoảng thời gian hợp lý. RTT trong ví dụ không phải timeout.
+test-scope-size,test,insufficient_evidence,selected_scope,doc_slide,,"Theo tài liệu được chọn, rộng cổ yếm trước PEACH1602 cỡ S là bao nhiêu?",insufficient_evidence,Nêu không đủ căn cứ trong tài liệu được chọn để trả lời kích thước.,Nêu không đủ căn cứ trong tài liệu được chọn để trả lời kích thước.,,"Đáp án ở doc_tech trang 5, ngoài phạm vi doc_slide."
+test-scope-rdt,test,insufficient_evidence,selected_scope,doc_tech,,"Trong Go-Back-N, ACK tích lũy xác nhận những gói nào theo tài liệu đã chọn?",insufficient_evidence,Nêu tài liệu được chọn không cung cấp cơ chế ACK tích lũy của Go-Back-N.,Nêu tài liệu được chọn không cung cấp cơ chế ACK tích lũy của Go-Back-N.,,"Đáp án ở doc_table trang 13, ngoài phạm vi doc_tech."
+test-missing-plus-size,test,insufficient_evidence,missing_variant,doc_tech,,Hãy báo ngang eo cỡ 3XL PEACH1602 theo bảng thông số.,insufficient_evidence,"Nêu bảng không có cỡ 3XL, không ngoại suy ngang eo.","Nêu bảng không có cỡ 3XL, không ngoại suy ngang eo.",,Bảng trang 5 kết thúc ở 2XL.
+test-missing-os-clock,test,insufficient_evidence,missing_fact,doc_slide,,Slide quy định chính xác tần số clock dùng cho timer là bao nhiêu Hz?,insufficient_evidence,Nêu slide không cung cấp tần số clock cụ thể.,Nêu slide không cung cấp tần số clock cụ thể.,,Trang 55 mô tả clock và clock tick nhưng không ghi Hz.
+test-missing-gbn-header,test,insufficient_evidence,"missing_fact, symbolic_parameter",doc_table,,Ví dụ Go-Back-N cấu hình trường số thứ tự chính xác bao nhiêu bit?,insufficient_evidence,Nêu tài liệu không xác định số bit thực tế.,Nêu tài liệu không xác định số bit thực tế.,,Trang 13 ghi k-bit; cửa sổ N=4 trong hình không nêu giá trị k.
+test-missing-tech-machine-id,test,insufficient_evidence,near_match,doc_tech,,Số sê-ri của máy VS5C dùng để ráp thân yếm trước là gì?,insufficient_evidence,Nêu tài liệu có mã loại thiết bị nhưng không cho số sê-ri.,Nêu tài liệu có mã loại thiết bị nhưng không cho số sê-ri.,,"Trang 16 cho mã loại VS5C, không ghi sê-ri máy."
+test-missing-cross-retail,test,insufficient_evidence,"cross_document, missing_fact","doc_slide, doc_table, doc_tech",,"Trong ba tài liệu, tỷ giá USD/VNĐ dùng để tính chi phí đơn hàng PEACH1602 là bao nhiêu?",insufficient_evidence,Nêu bộ tài liệu không cung cấp tỷ giá cho đơn hàng.,Nêu bộ tài liệu không cung cấp tỷ giá cho đơn hàng.,,Ba PDF không quy định tỷ giá.
+test-follow-privileged,test,conversation,follow_up,doc_slide,"user: Slide nói đến loại lệnh nào chỉ chạy trong một chế độ đặc biệt?
+assistant: Đó là lệnh đặc quyền.",Cụ thể chúng chạy ở chế độ nào?,answer,Chế độ hạt nhân.,Chế độ hạt nhân.,doc_slide trang 53: Dòng lệnh đặc quyền chỉ chạy ở chế độ hạt nhân,
+test-follow-sr-ack,test,conversation,follow_up,doc_table,"user: Mục đang nói về cơ chế cửa sổ nào?
+assistant: Selective Repeat.",Vậy phía nhận xác nhận từng gói thành công hay cả cửa sổ?,answer,Bên nhận gửi ACK cho từng gói nhận thành công.,Bên nhận gửi ACK cho từng gói nhận thành công.,doc_table trang 17: Dòng ACK từng packet nhận thành công,
+test-follow-label-stitch,test,conversation,follow_up,doc_tech,"user: Nhãn chính và nhãn size được đặt ở đâu?
+assistant: Ở điểm giữa cổ yếm sau.",May cách mép nhãn bao nhiêu?,answer,"0,1 cm.","0,1 cm.","doc_tech trang 12: Mục B, dòng nhãn chính và nhãn size",
+test-follow-timer-zero,test,conversation,follow_up,doc_slide,"user: Cơ chế nào ngăn tiến trình chiếm dụng quá nhiều tài nguyên?
+assistant: Hệ điều hành dùng timer.",Khi bộ đếm của nó về 0 thì điều gì xảy ra?,answer,Phát sinh ngắt. Quyền điều khiển tự động trở về hệ điều hành.,"Phát sinh ngắt.
+Quyền điều khiển tự động trở về hệ điều hành.",doc_slide trang 55: Bộ đếm bằng 0 và quyền điều khiển,
+test-follow-packing-label,test,conversation,follow_up,doc_tech,"user: Bước cuối sau khi gấp có treo nhãn trang trí không?
+assistant: Có, bước 7 treo nhãn trang trí.",Nhãn đó treo ở nút bên nào?,answer,Nút bên trái.,Nút bên trái.,"doc_tech trang 27: Mục B, vị trí treo nhãn",
