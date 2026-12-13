@@ -1,5 +1,7 @@
 """Prepare a dedicated local Space and run Mora PDF benchmarks."""
 
+import shutil
+from collections import Counter
 import argparse
 import asyncio
 import hashlib
@@ -303,10 +305,96 @@ def attach_trace(row, space_id, captures, phoenix, timeout, directory):
         sleep(.5)
 
 
+def read_capture(directory, row):
+    if not row.get("captureFile"):
+        raise ValueError("capture_missing")
+    path = (directory / row["captureFile"]).resolve()
+    if not path.is_relative_to(directory.resolve()):
+        raise ValueError("capture_mismatch")
+    capture = json.loads(path.read_text(encoding="utf-8"))
+    if row.get("spaceId") is None:
+        raise ValueError("space_id_missing")
+    if capture.get("requestId") != row["requestId"] or capture.get("spaceId") != row["spaceId"]:
+        raise ValueError("capture_mismatch")
+    return capture
+
+
+def answer_state(row):
+    if row.get("httpStatus") != 200 or row.get("error"):
+        return None
+    if row.get("answerFound") is True and (row.get("answer") or "").strip():
+        return "answered"
+    if row.get("answerFound") is False and row.get("outcome") == "insufficient_evidence":
+        return "refused"
+    return None
+
+
+def analyze_case(row, documents, capture):
+    row.update(pageHit=None, missingEvidenceGroups=None, failureStage=None, failureReason=None)
+    if row["expected"].get("behavior", "answer") != "answer":
+        return
+    groups = row["expected"].get("evidence", [])
+    if (capture is not None and isinstance(capture.get("sources"), list) and groups
+            and all(g["document"] in documents for g in groups)):
+        pages = {(src["documentId"], src["pageNumber"]) for src in capture["sources"]
+                 if type(src.get("documentId")) is int and type(src.get("pageNumber")) is int}
+        row["sourcePages"] = sorted(pages)
+        missing = [{"document": g["document"], "pages": g["pages"]} for g in groups
+                   if not any((documents[g["document"]], page) in pages for page in g["pages"])]
+        row.update(pageHit=not missing, missingEvidenceGroups=missing)
+    if answer_state(row) != "refused":
+        return
+    steps = (capture or {}).get("steps", [])
+    reason = next((step.get("reason") for step in reversed(steps)
+                   if step.get("name") == "finalize"), None) or "unknown"
+    stage = "unknown"
+    if reason == "qc_rejected":
+        last = next((step for step in reversed(steps)
+                     if step.get("name") in ("citation_validation", "evaluator")), {})
+        if last.get("outcome") == "rejected":
+            stage = "qc" if last["name"] == "evaluator" else "citation_validation"
+    elif row["pageHit"] is False:
+        stage = "retrieval"
+    elif reason == "insufficient_context" and row["pageHit"] is True:
+        stage = "generation"
+    row.update(failureStage=stage, failureReason=reason)
+
+
+def analyze_run(directory, rows, metadata):
+    documents = metadata.get("documents") or {}
+    if not documents and PREPARED.exists():
+        prepared = json.loads(PREPARED.read_text(encoding="utf-8"))
+        if (prepared.get("corpusHash") and prepared["corpusHash"] == metadata.get("corpusHash")
+                and prepared.get("spaceId") and all(r.get("spaceId") == prepared["spaceId"] for r in rows)):
+            documents = metadata["documents"] = prepared["documents"]
+    for row in rows:
+        try:
+            capture = read_capture(directory, row)
+        except (ValueError, OSError, KeyError, AttributeError):
+            capture = None
+        analyze_case(row, documents, capture)
+
+
+def rates(answers):
+    measured = [r for r in answers if r.get("pageHit") is not None]
+    states = Counter(answer_state(r) for r in answers)
+    known = len(answers) - states[None]
+    hits = sum(r["pageHit"] for r in measured)
+    return {
+        "pageHitCases": hits, "pageHitUnknownCases": len(answers) - len(measured),
+        "pageHitRate": hits / len(measured) if measured else None,
+        "answeredCases": states["answered"], "falseRefusalCases": states["refused"],
+        "answerUnknownCases": states[None],
+        "answerRate": states["answered"] / known if known else None,
+        "falseRefusalRate": states["refused"] / known if known else None,
+    }
+
+
 def case_metrics(rows):
     answers = [row for row in rows if row["expected"].get("behavior", "answer") == "answer"]
     refusals = [row for row in rows if row["expected"].get("behavior") == "insufficient_evidence"]
     return {
+        **rates(answers),
         "cases": len(rows),
         "answerCases": len(answers),
         "correctContentCases": sum(row.get("requiredPointsPass") is True for row in answers),
@@ -351,6 +439,16 @@ def report(run_id, rows):
         ),
     }
     summary["quality"] = case_metrics(rows)
+    failed = [r for r in rows if r["expected"].get("behavior", "answer") == "answer"
+              and answer_state(r) == "refused"]
+    stages = Counter(r.get("failureStage") or "unknown" for r in failed)
+    summary["failureAnalysis"] = {
+        "falseRefusals": len(failed),
+        "byReason": dict(Counter(r.get("failureReason") or "unknown" for r in failed)),
+        "byStage": {k: stages[k] for k in ("retrieval", "generation", "citation_validation", "qc", "unknown")},
+        "executionErrors": sum(r.get("httpStatus") != 200 or bool(r.get("error")) for r in rows),
+        "traceErrors": sum(r.get("traceStatus") != "matched" for r in rows),
+    }
     summary["byCategory"] = {
         category: case_metrics([row for row in rows if row.get("category") == category])
         for category in sorted({row["category"] for row in rows if row.get("category")})
@@ -383,6 +481,26 @@ def save_run(directory, rows, input_hashes=None):
     return summary
 
 
+def parse_judge(response, count):
+    choice = response["choices"][0]
+    if choice.get("finish_reason") == "content_filter" or choice.get("message", {}).get("refusal"):
+        raise ValueError("model_refusal: Judge refused the request")
+    if choice["finish_reason"] != "stop":
+        raise ValueError("incomplete_response: " + str(choice["finish_reason"]))
+    payload = json.loads(choice["message"]["content"])
+    if not isinstance(payload, dict) or not isinstance(payload.get("points"), list):
+        raise ValueError("invalid_points: Expected a points array")
+    grades = payload["points"]
+    if len(grades) != count:
+        raise ValueError(f"invalid_points_count: Expected {count} points, received {len(grades)}")
+    for index, grade in enumerate(grades):
+        if not isinstance(grade, dict) or type(grade.get("pass")) is not bool:
+            raise ValueError(f"invalid_pass: Expected boolean at points[{index}].pass")
+        if not isinstance(grade.get("reason"), str) or not grade["reason"].strip():
+            raise ValueError(f"invalid_reason: Expected nonempty string at points[{index}].reason")
+    return grades
+
+
 def judge_case(row, model, key):
     points = row["expected"]["required_points"]
     row["requiredPointsPass"] = None
@@ -410,28 +528,37 @@ def judge_case(row, model, key):
     data = {"question": row["question"], "answer": answer, "history": row.get("history", []),
             "expected_behavior": row["expected"].get("behavior", "answer"),
             "required_points": points, "reference_answer": row["referenceAnswer"]}
-    try:
-        _, response = http("https://api.openai.com/v1/chat/completions", "POST", token=key, timeout=60,
-                           payload={"model": model, "response_format": {"type": "json_object"},
-                                    "messages": [{"role": "system", "content": JUDGE_PROMPT},
-                                                 {"role": "user", "content": json.dumps(data, ensure_ascii=False)}]})
-        choice = response["choices"][0]
-        if choice["finish_reason"] != "stop" or choice["message"].get("refusal"):
-            raise ValueError("Incomplete judge response")
-        grades = json.loads(choice["message"]["content"])["points"]
-        if not isinstance(grades, list) or len(grades) != len(points) or any(
-            not isinstance(grade, dict) or type(grade.get("pass")) is not bool
-            or not isinstance(grade.get("reason"), str) or not grade["reason"].strip()
-            for grade in grades
-        ):
-            raise ValueError("Invalid judge response")
-    except HTTPError as error:
-        judge.update(status="error", reason=f"HTTP {error.code}")
-        error.close()
-        return
-    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError) as error:
-        judge.update(status="error", reason=type(error).__name__)
-        return
+    messages = [{"role": "system", "content": JUDGE_PROMPT},
+                {"role": "user", "content": json.dumps(data, ensure_ascii=False)}]
+    for attempt in (1, 2):
+        judge["attempts"] = attempt
+        try:
+            _, response = http("https://api.openai.com/v1/chat/completions", "POST", token=key, timeout=60,
+                               payload={"model": model, "response_format": {"type": "json_object"},
+                                        "messages": messages})
+            grades = parse_judge(response, len(points))
+            break
+        except HTTPError as error:
+            judge.update(status="error", reason=f"HTTP {error.code}")
+            error.close()
+            return
+        except OSError as error:
+            judge.update(status="error", reason=type(error).__name__)
+            return
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError) as error:
+            if isinstance(error, json.JSONDecodeError):
+                reason, detail = "invalid_json", str(error)
+            elif isinstance(error, ValueError):
+                reason, _, detail = str(error).partition(": ")
+            else:
+                reason, detail = "invalid_structure", type(error).__name__
+            judge.setdefault("validationErrors", []).append({"reason": reason, "detail": detail})
+            if attempt == 2 or reason == "model_refusal":
+                judge.update(status="error", reason=reason, detail=detail)
+                return
+            messages.append({"role": "user", "content": (
+                f"Previous response failed validation ({reason}). Return JSON with exactly {len(points)} "
+                "items in points, each containing boolean pass and nonempty string reason.")})
     judge.update(status="scored", points=[
         {"point": point, "pass": grade["pass"], "reason": grade["reason"]}
         for point, grade in zip(points, grades)
@@ -477,6 +604,7 @@ def run(api, files, cases, args):
     dataset = getattr(args, "dataset", None)
     input_metadata = {
         "datasetHash": hashlib.sha256((dataset or DATASET).read_bytes()).hexdigest(),
+        "documents": prepared.get("documents", {}),
         "datasetFile": (dataset or DATASET).name,
         "split": getattr(args, "split", None),
     }
@@ -499,9 +627,23 @@ def run(api, files, cases, args):
         list(pool.map(lambda row: attach_trace(
             row, space_id, args.captures, phoenix, args.trace_timeout, directory
         ), rows))
+    analyze_run(directory, rows, input_metadata)
     save_run(directory, rows, input_metadata)
     summary = judge_run(directory, rows, args.judge_model, key, input_metadata)
     return int(not summary["executionPassed"] or summary["judgeErrors"] > 0)
+
+
+def copy_run(source):
+    source = source.resolve()
+    metadata = saved_input_metadata(json.loads((source / "report.json").read_text(encoding="utf-8")))
+    metadata["sourceRunId"] = source.name
+    rows = [json.loads(line) for line in (source / "samples.jsonl").read_text(encoding="utf-8").splitlines()]
+    directory = create_run_directory(ROOT / "results")
+    shutil.copytree(source / "captures", directory / "captures")
+    analyze_run(directory, rows, metadata)
+    save_run(directory, rows, metadata)
+    print(directory)
+    return directory
 
 
 def rejudge(args):
@@ -510,6 +652,7 @@ def rejudge(args):
     rows = [json.loads(line) for line in (directory / "samples.jsonl").read_text(encoding="utf-8").splitlines()]
     previous_report = json.loads((directory / "report.json").read_text(encoding="utf-8"))
     hashes = saved_input_metadata(previous_report)
+    analyze_run(directory, rows, hashes)
     summary = judge_run(directory, rows, args.judge_model, key, hashes)
     return int(summary["requiredPointsReviewedCases"] != summary["cases"] or not rows)
 
@@ -524,13 +667,15 @@ def grade(args):
         row.pop("judge", None)
         row["requiredPointsPass"] = grades[row["caseId"]]
     previous_report = json.loads((directory / "report.json").read_text(encoding="utf-8"))
-    save_run(directory, rows, saved_input_metadata(previous_report))
+    metadata = saved_input_metadata(previous_report)
+    analyze_run(directory, rows, metadata)
+    save_run(directory, rows, metadata)
     print(directory / "report.json")
     return 0
 
 
 def saved_input_metadata(previous_report):
-    return {name: previous_report[name] for name in ("datasetHash", "corpusHash", "datasetFile", "split")
+    return {name: previous_report[name] for name in ("datasetHash", "corpusHash", "datasetFile", "split", "documents", "sourceRunId")
             if name in previous_report}
 
 
@@ -569,38 +714,45 @@ async def score_ragas_run(args, client):
     results = []
     for row in rows:
         result = {"caseId": row["caseId"], "requestId": row["requestId"], "metrics": {}}
-        try:
-            if row.get("expected", {}).get("behavior") == "insufficient_evidence":
-                result.update(status="skipped", reason="insufficient_evidence_case")
-            elif not row.get("answerFound") or not row.get("answer"):
-                result.update(status="skipped", reason="no_answer")
-            else:
-                path = row.get("captureFile")
-                if not path:
-                    raise ValueError("capture_missing")
-                capture = json.loads((directory / path).read_text(encoding="utf-8"))
-                if row.get("spaceId") is None:
-                    raise ValueError("space_id_missing")
-                if capture.get("requestId") != row["requestId"] or capture.get("spaceId") != row["spaceId"]:
-                    raise ValueError("capture_mismatch")
-                contexts = [s["text"] for s in capture.get("sources", []) if isinstance(s.get("text"), str) and s["text"].strip()]
-                if not contexts:
-                    result.update(status="skipped", reason="empty_context")
-                else:
-                    inputs = {"response": row["answer"], "retrieved_contexts": contexts, "reference": row.get("referenceAnswer")}
-                    for name, (scorer, fields) in metrics.items():
-                        if "reference" in fields and not inputs["reference"]:
-                            result["metrics"][name] = {"status": "skipped", "reason": "missing_reference_answer"}
-                            continue
-                        try:
-                            score = await scorer.ascore(user_input=row["question"], **{field: inputs[field] for field in fields})
-                            result["metrics"][name] = {"status": "scored", "score": float(score.value)}
-                        except Exception as error:
-                            result["metrics"][name] = {"status": "error", "reason": type(error).__name__}
-                    statuses = [value["status"] for value in result["metrics"].values()]
-                    result["status"] = "error" if "error" in statuses else "scored"
-        except Exception as error:
-            result.update(status="error", reason=str(error) if isinstance(error, ValueError) and str(error) in ("capture_missing", "capture_mismatch", "space_id_missing") else type(error).__name__)
+        expected_answer = row.get("expected", {}).get("behavior") != "insufficient_evidence"
+        contexts, capture_error = [], None
+        if expected_answer:
+            try:
+                capture = read_capture(directory, row)
+                contexts = [src["text"] for src in capture.get("sources", [])
+                            if isinstance(src.get("text"), str) and src["text"].strip()]
+            except (OSError, ValueError, KeyError, AttributeError, TypeError) as error:
+                capture_error = str(error) if type(error) is ValueError else type(error).__name__
+        inputs = {"response": row.get("answer"), "retrieved_contexts": contexts,
+                  "reference": row.get("referenceAnswer")}
+        for name, (scorer, fields) in metrics.items():
+            status, reason = "skipped", None
+            if not expected_answer:
+                reason = "insufficient_evidence_case"
+            elif "response" in fields and not (row.get("answerFound") and (inputs["response"] or "").strip()):
+                reason = "no_answer"
+            elif "retrieved_contexts" in fields and capture_error:
+                status, reason = "error", capture_error
+            elif "retrieved_contexts" in fields and not contexts:
+                reason = "empty_context"
+            elif "reference" in fields and not (inputs["reference"] or "").strip():
+                reason = "missing_reference_answer"
+            if reason:
+                result["metrics"][name] = {"status": status, "reason": reason}
+                continue
+            try:
+                score = await scorer.ascore(user_input=row["question"], **{field: inputs[field] for field in fields})
+                value = float(score.value)
+                if not 0 <= value <= 1:
+                    raise ValueError("Invalid score")
+                result["metrics"][name] = {"status": "scored", "score": value}
+            except Exception as error:
+                result["metrics"][name] = {"status": "error", "reason": type(error).__name__}
+        outcomes = list(result["metrics"].values())
+        statuses = {item["status"] for item in outcomes}
+        result["status"] = "error" if "error" in statuses else "scored" if "scored" in statuses else "skipped"
+        if result["status"] != "scored":
+            result["reason"] = next(item["reason"] for item in outcomes if item["status"] == result["status"])
         results.append(result)
     aggregates = {}
     for name in metrics:
@@ -621,6 +773,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--backend", default="http://127.0.0.1:8080")
     commands = parser.add_subparsers(dest="command", required=True)
+    copy = commands.add_parser("copy-run")
+    copy.add_argument("directory", type=Path)
     validate = commands.add_parser("validate")
     prep = commands.add_parser("prepare")
     prep.add_argument("--timeout", type=int, default=1200)
@@ -648,6 +802,9 @@ def main():
     args = parser.parse_args()
 
     try:
+        if args.command == "copy-run":
+            copy_run(args.directory)
+            return 0
         if args.command == "ragas":
             return ragas_grade(args)
         if args.command == "grade":

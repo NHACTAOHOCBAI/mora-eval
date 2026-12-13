@@ -134,3 +134,20 @@ Các trang có dạng `documentId:pageNumber`. Với `tech-material-01`, nếu t
 - **Đọc cả số lượng lẫn điểm.** Báo cáo tỷ lệ có câu trả lời, số case Ragas thực sự chấm, số câu đủ ý, số câu khớp trích dẫn và độ trễ. Khi điểm trung bình đổi, so từng `caseId` và xem hai lượt có chấm cùng tập câu không.
 - **Giữ cùng tiêu chí chấm.** Giữ phiên bản dataset và judge khi so sánh. Dùng 5 câu smoke để phát hiện hồi quy nhanh. Khi cần đánh giá chất lượng chung, bổ sung bộ câu hỏi đại diện cho nhiều dạng tài liệu và nhu cầu thực tế.
 - **Giữ dữ liệu đủ để điều tra.** Lưu kết quả cùng capture tương ứng nếu còn cần đối chiếu hoặc chấm lại. Có thể dọn `__pycache__/` vì Python sẽ tạo lại. [`.gitignore`](.gitignore) đã bỏ qua cache, venv, capture và kết quả local.
+
+## T?nh l?i benchmark t? capture ?? l?u
+
+Ch?y t? th? m?c g?c. L?nh ??u t?o th? m?c s? ti?p theo, in ???ng d?n v? t?nh l?i b?o c?o offline. Hai l?nh cu?i c?n `OPENAI_API_KEY`, c? ph? v? ch? ghi v?o b?n sao. N?u ?? c? b?n sao, g?n ???ng d?n v?o `$runDir` r?i ch?y hai l?nh cu?i.
+
+```powershell
+$python = '.\eval\.venv\Scripts\python.exe'
+$runDir = & $python eval/run_benchmark.py copy-run eval/results/27862c33e7234597a0c9dd905d2e6103
+& $python eval/run_benchmark.py judge $runDir --judge-model gpt-4o-mini
+& $python eval/run_benchmark.py ragas $runDir --judge-model gpt-4o-mini
+```
+
+- `copy-run` gi? ?i?m Judge c?, sao ch?p captures v? l?u `sourceRunId`. V?i run c?, ch? l?y mapping t?i li?u t? prepared.json khi Space v? hash corpus kh?p. L?nh n?y kh?ng sao ch?p ?i?m RAGAS c?.
+- Trong `quality`, `byCategory` v? `bySelectedDocument`, c?c t? l? ch? x?t c?u c? ??p ?n. `pageHitRate` y?u c?u ?t nh?t m?t c?p t?i li?u v? trang ??ng cho t?ng nh?m b?ng ch?ng trong context cu?i. `answerRate` v? `falseRefusalRate` ?o s? c?u tr? l?i v? t? ch?i sai. Lo?i ca ch?a x?c ??nh kh?i m?u s? t??ng ?ng, xem `pageHitUnknownCases` v? `answerUnknownCases`. M?u s? b?ng 0 cho k?t qu? null.
+- `failureAnalysis` nh?m c?c l?n t? ch?i sai theo l? do finalize v? b??c th?t b?i. Khi thi?u context, d?ng Page Hit ?? ph?n bi?t retrieval v? generation. ??ng trang v?n c? th? sai ?o?n. Xem l?i th?c thi, trace v? `judgeErrors` ri?ng.
+- Judge th? l?i m?t l?n khi ??u ra sai ??nh d?ng. Xem `judge.validationErrors` trong samples.jsonl. N?u v?n l?i, `requiredPointsPass` l? null.
+- V?i RAGAS, ??c `metrics` theo t?ng ch? s?. Context Precision v? Recall c?n ??p ?n tham chi?u v? context, k? c? khi Mora t? ch?i. Answer Relevancy c?n c?u tr? l?i, Faithfulness c?n th?m context. B? qua ca ???c thi?t k? ?? thi?u c?n c?. Capture l?i ch? ?nh h??ng metric c?n context. M?t ca c? l?i ???c t?nh v?o errors, n?u kh?ng c? l?i v? c? ?t nh?t m?t ?i?m th? t?nh v?o scored, c?n l?i v?o skipped.

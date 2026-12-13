@@ -56,11 +56,13 @@ class RagasTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp, patch.dict('sys.modules', modules), patch.dict(os.environ, {'OPENAI_API_KEY': 'test'}), patch('importlib.metadata.version', return_value='0.4.4'):
             directory = Path(temp)
             rows = []
-            for name in ('ok', 'no_reference', 'wrong_space', 'empty', 'refusal', 'error', 'missing'):
+            for name in ('ok', 'no_reference', 'wrong_space', 'empty', 'refusal', 'error', 'missing', 'negative'):
                 capture = directory / (name + '.json')
                 if name != 'missing':
                     capture.write_text(json.dumps({'requestId': name, 'spaceId': 2 if name == 'wrong_space' else 1, 'sources': [] if name == 'empty' else [{'text': 'context'}]}))
                 rows.append({'caseId': name, 'requestId': name, 'spaceId': 1, 'question': 'question', 'referenceAnswer': 'reference', 'answerFound': name != 'refusal', 'answer': 'error' if name == 'error' else 'answer', 'captureFile': str(capture)})
+                if name == 'negative':
+                    rows[-1]['expected'] = {'behavior': 'insufficient_evidence'}
                 if name == 'ok':
                     rows[-1]['captureFile'] = capture.relative_to(directory).as_posix()
                 if name in ('no_reference', 'error'):
@@ -71,14 +73,20 @@ class RagasTest(unittest.TestCase):
             result = benchmark.ragas_grade(types.SimpleNamespace(directory=directory, judge_model='test'))
             output = [json.loads(line) for line in (directory / 'ragas_samples.jsonl').read_text().splitlines()]
             self.assertEqual(result, 1)
-            self.assertEqual([r['status'] for r in output], ['scored', 'scored', 'error', 'skipped', 'skipped', 'error', 'error'])
+            self.assertEqual([r['status'] for r in output], ['scored', 'scored', 'error', 'scored', 'scored', 'error', 'error', 'skipped'])
             self.assertEqual(output[1]['metrics']['contextRecall']['status'], 'skipped')
             self.assertEqual(output[2]['reason'], 'capture_mismatch')
             self.assertEqual(calls[0]['retrieved_contexts'], ['context'])
             report = json.loads((directory / 'ragas_report.json').read_text())
             self.assertEqual(report['metrics']['faithfulness']['mean'], 0.75)
-            self.assertEqual(report['metrics']['contextRecall']['scored'], 1)
-            self.assertEqual(report['scored'], 2)
+            self.assertEqual(report['metrics']['contextRecall']['scored'], 2)
+            self.assertEqual(report['scored'], 4)
+            self.assertEqual(output[3]['metrics']['faithfulness']['reason'], 'empty_context')
+            self.assertEqual(output[4]['metrics']['answerRelevancy']['reason'], 'no_answer')
+            self.assertEqual(output[4]['metrics']['contextPrecision']['status'], 'scored')
+            self.assertEqual(output[7]['reason'], 'insufficient_evidence_case')
+            for metric in report['metrics'].values():
+                self.assertEqual(sum(metric[k] for k in ('scored', 'skipped', 'errors')), len(rows))
             self.assertEqual(samples.read_text(), original)
 
 if __name__ == '__main__': unittest.main()
