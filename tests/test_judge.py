@@ -20,6 +20,16 @@ def completion(points):
 
 
 class JudgeTest(unittest.TestCase):
+    def test_run_numbers_follow_highest_existing_number(self):
+        with tempfile.TemporaryDirectory() as temp:
+            results = Path(temp)
+            (results / ("a" * 32)).mkdir()
+            (results / "prepared.json").touch()
+            self.assertEqual(benchmark.create_run_directory(results).name, "0001")
+            (results / "0009").mkdir()
+            self.assertEqual(benchmark.create_run_directory(results).name, "0010")
+            self.assertEqual(benchmark.create_run_directory(results).name, "0011")
+
     def test_run_automatically_grades_and_saves_cases(self):
         with (
             tempfile.TemporaryDirectory() as temp,
@@ -41,6 +51,7 @@ class JudgeTest(unittest.TestCase):
             self.assertEqual(request.call_count, 5)
             report_path, = Path(temp).glob("results/*/report.json")
             report = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertEqual(report["runId"], "0001")
             self.assertTrue(report["smokePassed"])
             self.assertEqual(report["correctAnswerAndCitationCases"], 5)
             self.assertFalse(report["manualReviewComplete"])

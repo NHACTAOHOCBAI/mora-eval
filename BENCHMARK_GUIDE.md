@@ -62,7 +62,7 @@ Remove-Variable judgeKey
 python eval/run_benchmark.py run
 ```
 
-Mỗi lượt chạy tạo thư mục riêng ở `eval/results/<run-id>/` và in đường dẫn báo cáo. **Lệnh `run` xóa lịch sử chat trong Space lưu ở `prepared.json` trước khi gửi các câu hỏi.** Dùng Space benchmark riêng.
+Mỗi lượt chạy tạo thư mục riêng ở `eval/results/<run-id>/` (ví dụ `0001`, `0002`, …, số lớn nhất là lượt bắt đầu gần nhất) và in đường dẫn báo cáo. **Lệnh `run` xóa lịch sử chat trong Space lưu ở `prepared.json` trước khi gửi các câu hỏi.** Dùng Space benchmark riêng.
 
 ### Chấm tự động và chạy Ragas
 

@@ -121,7 +121,7 @@ Remove-Variable judgeKey
 python eval/run_benchmark.py run
 ```
 
-Runner xác minh ba PDF đang `READY`, xóa lịch sử trong **Space benchmark đã lưu** rồi gửi năm câu tuần tự với `requestId` mới. Mỗi lần chạy tạo một thư mục `eval/results/<run-id>/` riêng. Nếu request hoặc trace gặp lỗi, runner vẫn lưu báo cáo từng câu và thoát với mã 1.
+Runner xác minh ba PDF đang `READY`, xóa lịch sử trong **Space benchmark đã lưu** rồi gửi năm câu tuần tự với `requestId` mới. Mỗi lần chạy tạo một thư mục `eval/results/<run-id>/` (ví dụ `0001`, `0002`, …, số lớn nhất là lượt bắt đầu gần nhất) riêng. Nếu request hoặc trace gặp lỗi, runner vẫn lưu báo cáo từng câu và thoát với mã 1.
 
 | File | Nội dung |
 | --- | --- |

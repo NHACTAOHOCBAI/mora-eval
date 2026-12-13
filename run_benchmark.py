@@ -454,6 +454,20 @@ def judge_key():
     return key
 
 
+def create_run_directory(results):
+    results.mkdir(parents=True, exist_ok=True)
+    number = max((int(path.name) for path in results.iterdir()
+                  if path.name.isdecimal() and len(path.name) != 32 and path.is_dir()), default=0)
+    while True:
+        number += 1
+        directory = results / f"{number:04d}"
+        try:
+            directory.mkdir()
+        except FileExistsError:
+            continue
+        return directory
+
+
 def run(api, files, cases, args):
     key = judge_key()
     prepared = load_prepared(api, files)
@@ -469,7 +483,7 @@ def run(api, files, cases, args):
     clear_path = f"/api/chat/space/{space_id}"
     if dataset is None:
         api.call(clear_path, "DELETE")
-    directory = ROOT / "results" / uuid4().hex
+    directory = create_run_directory(ROOT / "results")
     rows = []
     for case in cases:
         if dataset is not None:
