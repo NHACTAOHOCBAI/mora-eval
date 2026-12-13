@@ -38,6 +38,12 @@ class MeasurementTest(unittest.TestCase):
         self.row.update(answerFound=True, outcome="answered")
         self.assertIsNone(self.analyze([], None, steps))
 
+    def test_numerical_and_completeness_failures(self):
+        step = {"name": "numerical_validation", "outcome": "rejected"}
+        self.assertEqual(self.analyze([], "qc_rejected", [step]), "numerical_validation")
+        step = {"name": "evaluator", "outcome": "rejected", "reason": "incomplete_answer"}
+        self.assertEqual(self.analyze([], "qc_rejected", [step]), "incomplete_answer")
+
     def test_format_retry(self):
         valid = completion([{"pass": True, "reason": "ok"}] * 2)
         invalid = completion([])

@@ -58,7 +58,9 @@ class DefenseBenchmarkTest(unittest.TestCase):
             "citationPass": None, "traceStatus": "matched", "latencyMs": 120,
         }
         unexpected = dict(row, answerFound=True, answer="42")
-        with patch.object(benchmark, "http", return_value=completion([{"pass": True, "reason": "Present"}])) as request:
+        grade = {"explainsLimit": True, "topicQuote": "exact value",
+                 "matchesTopic": True, "suppliesFact": False}
+        with patch.object(benchmark, "http", return_value=completion([grade])) as request:
             benchmark.judge_case(row, "test", "key")
             benchmark.judge_case(unexpected, "test", "key")
             request.assert_called_once()

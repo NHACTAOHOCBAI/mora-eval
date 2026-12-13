@@ -16,10 +16,111 @@ def sample():
 
 def completion(points):
     return 200, {"choices": [{"finish_reason": "stop",
-                              "message": {"content": json.dumps({"points": points})}}]}
+                              "message": {"content": json.dumps({f"p{i}": p for i, p in enumerate(points)})}}]}
 
 
 class JudgeTest(unittest.TestCase):
+    def test_literal_topic_requires_attribute_object_and_source_limitation(self):
+        question = "Thời hạn bảo hành X12 được ghi là bao lâu?"
+        criterion = "Nêu hồ sơ không cung cấp thời hạn bảo hành."
+        answer = "Trong hồ sơ, tôi chưa tìm thấy thông tin về thời hạn bảo hành X12."
+        for text, accepted in [
+            (answer, True),
+            (answer.replace("X12", "X123"), False),
+            (answer.replace("bảo hành", "đổi trả"), False),
+            (answer + " Tôi đoán 12 tháng.", False),
+            ("Tôi đã tìm thấy thời hạn bảo hành X12.", False),
+        ]:
+            checks = dict(topicQuote=text, matchesTopic=False, explainsLimit=True, suppliesFact=False)
+            with self.subTest(text=text):
+                self.assertIs(benchmark.refusal_grade(checks, text, criterion, question)["pass"], accepted)
+        checks = dict(topicQuote=answer, matchesTopic=False, explainsLimit=True, suppliesFact=False)
+        wrong = answer.replace("X12", "Y13")
+        self.assertFalse(benchmark.refusal_grade(dict(checks, topicQuote=wrong, matchesTopic=True),
+                                                 wrong, criterion, question)["pass"])
+        for override in [dict(suppliesFact=True), dict(explainsLimit=False), dict(topicQuote="X12")]:
+            self.assertFalse(benchmark.refusal_grade(dict(checks, **override), answer, criterion, question)["pass"])
+        self.assertFalse(benchmark.refusal_grade(checks, answer, criterion, question + " Còn Y13?")["pass"])
+
+    def test_explicit_substitution_depends_on_criterion_and_polarity(self):
+        criterion = "Nêu thiếu giá bán; không dùng giá nhập làm đáp án."
+        checks = dict(topicQuote="thiếu giá bán", matchesTopic=True, explainsLimit=True, suppliesFact=False)
+        for clause, expected in [
+            ("nên tôi dùng giá nhập làm giá bán", False),
+            ("mình sẽ lấy giá nhập làm đáp án", False),
+            ("tôi không dùng giá nhập làm giá bán", True),
+            ("không nên sử dụng giá nhập làm đáp án", True),
+            ("tôi dùng giá nhập làm ví dụ", True),
+        ]:
+            answer = "Tài liệu thiếu giá bán, " + clause
+            with self.subTest(clause=clause):
+                self.assertIs(benchmark.refusal_grade(checks, answer, criterion)["pass"], expected)
+                self.assertTrue(benchmark.refusal_grade(checks, answer, "Không dùng thuế làm đáp án.")["pass"])
+
+    def test_generic_quote_cannot_override_missing_subject(self):
+        text = "Tôi không có đủ căn cứ để trả lời câu hỏi này."
+        checks = dict(topicQuote=text, matchesTopic=True, explainsLimit=True, suppliesFact=False)
+        self.assertFalse(benchmark.refusal_grade(checks, text)["pass"])
+
+    def test_refusal_checks_require_source_limit_and_keep_diagnostics(self):
+        answer = "Trong slide, mình chưa tìm thấy ngày phát hành."
+        checks = dict(topicQuote="Ngày phát hành", matchesTopic=True, suppliesFact=False, explainsLimit=True)
+        for limit in (True, False):
+            checks["explainsLimit"] = limit
+            diagnostics = {}
+            result = benchmark.parse_judge(completion([checks])[1], 1, answer, diagnostics)
+            self.assertIs(result[0]["pass"], limit)
+            self.assertEqual(diagnostics["refusalChecks"], [checks])
+        del checks["explainsLimit"]
+        with self.assertRaises(ValueError):
+            benchmark.parse_judge(completion([checks])[1], 1, answer)
+
+    def test_compound_criterion_is_one_key_and_report_stays_compatible(self):
+        point = "Nêu thiếu ngày phát hành; không dùng ngày trình chiếu."
+        row = dict(sample(), answerFound=False, expected=dict(
+            behavior="insufficient_evidence", required_points=[point], scope_note="Ngày ở chân trang"))
+        grade = {"explainsLimit": True, "topicQuote": "", "matchesTopic": False, "suppliesFact": False}
+        with patch.object(benchmark, "http", return_value=completion([grade])) as http:
+            benchmark.judge_case(row, "gpt-4o-mini", "key")
+        payload = http.call_args.kwargs["payload"]
+        schema = payload["response_format"]["json_schema"]
+        self.assertTrue(schema["strict"])
+        self.assertEqual(payload["temperature"], 0)
+        self.assertEqual(schema["schema"]["required"], ["p0"])
+        self.assertFalse(schema["schema"]["additionalProperties"])
+        data = json.loads(payload["messages"][1]["content"])
+        self.assertEqual(data["scope_note"], row["expected"]["scope_note"])
+        self.assertEqual(data["required_points"], {"p0": point})
+        self.assertEqual(row["judge"]["points"][0]["point"], point)
+        self.assertEqual(set(row["judge"]["points"][0]), {"point", "pass", "reason"})
+        self.assertFalse(row["requiredPointsPass"])
+
+    def test_refusal_needs_verbatim_topic_and_no_guess(self):
+        for answer, quote, matches, guess, expected in [
+            ("Slide thiếu ngày ra mắt.", "ngày ra mắt", True, False, True),
+            ("Không đủ dữ kiện.", "ngày ra mắt", True, False, False),
+            ("Không đủ dữ kiện.", "", True, False, False),
+            ("Slide thiếu giá bán.", "giá bán", False, False, False),
+            ("Thiếu ngày ra mắt. Tôi đoán 1950.", "ngày ra mắt", True, True, False),
+        ]:
+            grade = {"explainsLimit": True, "topicQuote": quote,
+                     "matchesTopic": matches, "suppliesFact": guess}
+            result = benchmark.parse_judge(completion([grade])[1], 1, answer)
+            self.assertIs(result[0]["pass"], expected)
+
+    def test_strict_keys_types_and_order(self):
+        grade = {"pass": True, "reason": "OK"}
+        response = completion([])[1]
+        message = response["choices"][0]["message"]
+        for value in [{}, {"p1": grade}, {"p0": grade, "p1": grade}, {"p0": dict(grade, extra=True)},
+                      {"p0": {"pass": 1, "reason": "OK"}}, {"p0": dict(grade, reason=" ")}]:
+            message["content"] = json.dumps(value)
+            with self.assertRaises(ValueError):
+                benchmark.parse_judge(response, 1)
+        other = {"pass": False, "reason": "Missing"}
+        message["content"] = json.dumps({"p1": other, "p0": grade})
+        self.assertEqual(benchmark.parse_judge(response, 2), [grade, other])
+
     def test_cleanup_only_removes_verified_staging_copy(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

@@ -1,4 +1,5 @@
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -70,7 +71,15 @@ class RagasTest(unittest.TestCase):
             samples = directory / 'samples.jsonl'
             original = ''.join(json.dumps(row) + '\n' for row in rows)
             samples.write_text(original)
-            result = benchmark.ragas_grade(types.SimpleNamespace(directory=directory, judge_model='test'))
+            with patch('sys.stderr', new_callable=io.StringIO) as log:
+                result = benchmark.ragas_grade(types.SimpleNamespace(directory=directory, judge_model='test'))
+            progress = log.getvalue()
+            self.assertIn('[1/8] ok faithfulness running', progress)
+            self.assertIn('score=0.750', progress)
+            self.assertIn('error (RuntimeError)', progress)
+            self.assertNotIn('secret', progress)
+            self.assertIn('[8/8] negative contextRecall skipped', progress)
+            self.assertIn('scored=4 skipped=1 errors=3', progress)
             output = [json.loads(line) for line in (directory / 'ragas_samples.jsonl').read_text().splitlines()]
             self.assertEqual(result, 1)
             self.assertEqual([r['status'] for r in output], ['scored', 'scored', 'error', 'scored', 'scored', 'error', 'error', 'skipped'])
