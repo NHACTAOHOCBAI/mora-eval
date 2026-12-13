@@ -20,6 +20,32 @@ def completion(points):
 
 
 class JudgeTest(unittest.TestCase):
+    def test_cleanup_only_removes_verified_staging_copy(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            directory = root / "results" / "0001"
+            staging = root / "captures"
+            staging.mkdir()
+            (directory / "captures").mkdir(parents=True)
+            request = "12345678-1234-1234-1234-123456789abc"
+            row = dict(requestId=request, spaceId=14, traceStatus="matched",
+                       captureFile="captures/case.json")
+            source = staging / f"{request}.json"
+            saved = directory / row["captureFile"]
+            data = json.dumps(dict(requestId=request, spaceId=14))
+            source.write_text(data)
+            with patch.object(benchmark, "ROOT", root):
+                for content, change in [
+                    ("{}", {}), (data + " ", {}), (data, {"spaceId": 15}),
+                    (data, {"traceStatus": "phoenix_trace_missing"}),
+                ]:
+                    saved.write_text(content)
+                    benchmark.cleanup_captures(directory, staging, [dict(row, **change)])
+                    self.assertTrue(source.exists())
+                benchmark.cleanup_captures(directory, staging, [row])
+                self.assertFalse(source.exists())
+                self.assertEqual(saved.read_text(), data)
+
     def test_run_numbers_follow_highest_existing_number(self):
         with tempfile.TemporaryDirectory() as temp:
             results = Path(temp)

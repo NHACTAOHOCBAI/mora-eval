@@ -319,6 +319,30 @@ def read_capture(directory, row):
     return capture
 
 
+def cleanup_captures(directory, captures, rows):
+    """Remove only staging files with a verified, separate run copy."""
+    for row in rows:
+        request_id = row.get("requestId", "")
+        if (row.get("traceStatus") != "matched" or not row.get("captureFile")
+                or not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", request_id)):
+            continue
+        source = captures / f"{request_id}.json"
+        try:
+            if source.is_symlink() or not source.is_file():
+                continue
+            if source.resolve().is_relative_to((ROOT / "results").resolve()):
+                continue
+            archived = directory / row["captureFile"]
+            if archived.is_symlink() or source.samefile(archived):
+                continue
+            read_capture(directory, row)
+            if source.read_text(encoding="utf-8") != archived.read_text(encoding="utf-8"):
+                raise ValueError("capture contents differ")
+            source.unlink()
+        except (OSError, ValueError, AttributeError, KeyError) as error:
+            print(f"Kept {source}: {error}", file=sys.stderr)
+
+
 def answer_state(row):
     if row.get("httpStatus") != 200 or row.get("error"):
         return None
@@ -630,7 +654,10 @@ def run(api, files, cases, args):
     analyze_run(directory, rows, input_metadata)
     save_run(directory, rows, input_metadata)
     summary = judge_run(directory, rows, args.judge_model, key, input_metadata)
-    return int(not summary["executionPassed"] or summary["judgeErrors"] > 0)
+    if not summary["executionPassed"] or summary["judgeErrors"] > 0:
+        return 1
+    cleanup_captures(directory, args.captures, rows)
+    return 0
 
 
 def copy_run(source):

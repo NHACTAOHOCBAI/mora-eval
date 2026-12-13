@@ -42,14 +42,15 @@ python eval/run_benchmark.py prepare
 
 ### Bật capture và chạy
 
-Trong terminal của AI, dừng tiến trình FastAPI đang chạy. Từ thư mục gốc, đặt các biến sau rồi khởi động lại AI trong cùng terminal. Biến `EVAL_SPACE_ID` lấy từ file vừa tạo.
+AI tính đường dẫn capture tương đối từ thư mục gốc chứa cả `eval` và `mora-ai`. Nếu đã đổi vị trí dự án, sửa dòng `Set-Location` đầu tiên. Trong terminal của AI, dừng tiến trình FastAPI đang chạy. Từ thư mục gốc, đặt các biến sau rồi khởi động lại AI trong cùng terminal. Biến `EVAL_SPACE_ID` lấy từ file vừa tạo.
 
 ```powershell
+Set-Location 'D:\Desktop\mora'
 $env:EVAL_SPACE_ID = [string]((Get-Content eval/results/prepared.json -Raw | ConvertFrom-Json).spaceId)
-$env:EVAL_CAPTURE_DIR = Join-Path (Get-Location) 'eval/captures'
+$env:EVAL_CAPTURE_DIR = 'eval/captures'
 $env:EVAL_OTLP_ENDPOINT = 'http://127.0.0.1:6006/v1/traces'
 $env:RETRIEVAL_ENABLED = 'true'
-cd mora-ai
+Set-Location mora-ai
 .\venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
 ```
 
@@ -135,9 +136,13 @@ Các trang có dạng `documentId:pageNumber`. Với `tech-material-01`, nếu t
 - **Giữ cùng tiêu chí chấm.** Giữ phiên bản dataset và judge khi so sánh. Dùng 5 câu smoke để phát hiện hồi quy nhanh. Khi cần đánh giá chất lượng chung, bổ sung bộ câu hỏi đại diện cho nhiều dạng tài liệu và nhu cầu thực tế.
 - **Giữ dữ liệu đủ để điều tra.** Lưu kết quả cùng capture tương ứng nếu còn cần đối chiếu hoặc chấm lại. Có thể dọn `__pycache__/` vì Python sẽ tạo lại. [`.gitignore`](.gitignore) đã bỏ qua cache, venv, capture và kết quả local.
 
-## T?nh l?i benchmark t? capture ?? l?u
+## Vòng đời capture
 
-Ch?y t? th? m?c g?c. L?nh ??u t?o th? m?c s? ti?p theo, in ???ng d?n v? t?nh l?i b?o c?o offline. Hai l?nh cu?i c?n `OPENAI_API_KEY`, c? ph? v? ch? ghi v?o b?n sao. N?u ?? c? b?n sao, g?n ???ng d?n v?o `$runDir` r?i ch?y hai l?nh cu?i.
+AI ghi file tạm theo request ID trong `eval/captures/`. Sau khi lưu báo cáo, nếu lượt `run` thành công và Judge không gặp lỗi, runner tự dọn các file tạm của lượt đó. Mỗi file phải khớp với bản chính thức trong `results/<run-id>/captures/` về nội dung, request ID và Space ID. Runner giữ lại file nếu thiếu bản chính thức, trace chưa khớp hoặc nội dung khác nhau. Chấm lại RAGAS sử dụng bản chính thức.
+
+## Tính lại benchmark từ capture đã lưu
+
+Chạy từ thư mục gốc. Lệnh `copy-run` tạo thư mục số tiếp theo và tính lại thống kê offline. Hai lệnh cuối cần `OPENAI_API_KEY` và có tính phí. Nếu đã có bản sao, đặt `$runDir` trỏ tới bản sao đó rồi chạy hai lệnh cuối.
 
 ```powershell
 $python = '.\eval\.venv\Scripts\python.exe'
@@ -146,8 +151,8 @@ $runDir = & $python eval/run_benchmark.py copy-run eval/results/27862c33e7234597
 & $python eval/run_benchmark.py ragas $runDir --judge-model gpt-4o-mini
 ```
 
-- `copy-run` gi? ?i?m Judge c?, sao ch?p captures v? l?u `sourceRunId`. V?i run c?, ch? l?y mapping t?i li?u t? prepared.json khi Space v? hash corpus kh?p. L?nh n?y kh?ng sao ch?p ?i?m RAGAS c?.
-- Trong `quality`, `byCategory` v? `bySelectedDocument`, c?c t? l? ch? x?t c?u c? ??p ?n. `pageHitRate` y?u c?u ?t nh?t m?t c?p t?i li?u v? trang ??ng cho t?ng nh?m b?ng ch?ng trong context cu?i. `answerRate` v? `falseRefusalRate` ?o s? c?u tr? l?i v? t? ch?i sai. Lo?i ca ch?a x?c ??nh kh?i m?u s? t??ng ?ng, xem `pageHitUnknownCases` v? `answerUnknownCases`. M?u s? b?ng 0 cho k?t qu? null.
-- `failureAnalysis` nh?m c?c l?n t? ch?i sai theo l? do finalize v? b??c th?t b?i. Khi thi?u context, d?ng Page Hit ?? ph?n bi?t retrieval v? generation. ??ng trang v?n c? th? sai ?o?n. Xem l?i th?c thi, trace v? `judgeErrors` ri?ng.
-- Judge th? l?i m?t l?n khi ??u ra sai ??nh d?ng. Xem `judge.validationErrors` trong samples.jsonl. N?u v?n l?i, `requiredPointsPass` l? null.
-- V?i RAGAS, ??c `metrics` theo t?ng ch? s?. Context Precision v? Recall c?n ??p ?n tham chi?u v? context, k? c? khi Mora t? ch?i. Answer Relevancy c?n c?u tr? l?i, Faithfulness c?n th?m context. B? qua ca ???c thi?t k? ?? thi?u c?n c?. Capture l?i ch? ?nh h??ng metric c?n context. M?t ca c? l?i ???c t?nh v?o errors, n?u kh?ng c? l?i v? c? ?t nh?t m?t ?i?m th? t?nh v?o scored, c?n l?i v?o skipped.
+- `copy-run` giữ điểm Judge cũ, sao chép capture và lưu `sourceRunId`. Với lượt cũ, chỉ lấy mapping tài liệu từ prepared.json khi Space và hash corpus khớp. Điểm RAGAS cần chấm lại.
+- Trong `quality`, `byCategory` và `bySelectedDocument`, các tỷ lệ chỉ xét câu có đáp án. `pageHitRate` yêu cầu ít nhất một cặp tài liệu và trang đúng cho từng nhóm bằng chứng. `answerRate` và `falseRefusalRate` đo tỷ lệ trả lời và từ chối sai. Loại ca chưa xác định khỏi mẫu số tương ứng, xem `pageHitUnknownCases` và `answerUnknownCases`. Mẫu số bằng 0 cho kết quả null.
+- `failureAnalysis` nhóm các lần từ chối sai theo lý do finalize và bước thất bại. Đúng trang vẫn có thể sai đoạn. Xem lỗi thực thi, trace và `judgeErrors` riêng.
+- Judge thử lại một lần khi đầu ra sai định dạng. Xem `judge.validationErrors` trong samples.jsonl. Nếu vẫn lỗi, `requiredPointsPass` là null.
+- RAGAS chấm Context Precision và Recall khi có tham chiếu và context, kể cả khi Mora từ chối. Answer Relevancy cần câu trả lời, Faithfulness cần thêm context. Bỏ qua ca được thiết kế để thiếu căn cứ. Capture lỗi chỉ ảnh hưởng metric cần context. Một ca có lỗi được tính vào errors, nếu không có lỗi và có ít nhất một điểm thì tính vào scored, còn lại vào skipped.

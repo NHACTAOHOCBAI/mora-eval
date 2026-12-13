@@ -99,16 +99,16 @@ Lệnh retry cập nhật ID mới trong manifest. Các bản ghi lỗi cũ đư
 Sau khi runner báo `Corpus ready`, mở terminal của **AI service local**, dừng Uvicorn bằng `Ctrl+C` rồi chạy các lệnh dưới đây. Lệnh lấy Space ID từ `prepared.json`. Giữ terminal này mở trong lúc chạy benchmark.
 
 ```powershell
-cd D:\Desktop\mora
+Set-Location 'D:\Desktop\mora'
 $env:EVAL_SPACE_ID = [string]((Get-Content eval/results/prepared.json -Raw | ConvertFrom-Json).spaceId)
-$env:EVAL_CAPTURE_DIR = Join-Path (Get-Location) 'eval/captures'
+$env:EVAL_CAPTURE_DIR = 'eval/captures'
 $env:EVAL_OTLP_ENDPOINT = 'http://127.0.0.1:6006/v1/traces'
 $env:RETRIEVAL_ENABLED = 'true'
-cd mora-ai
+Set-Location mora-ai
 .\venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
 ```
 
-AI chỉ ghi capture cho Space được cấu hình. `EVAL_CAPTURE_DIR` phải trỏ đến thư mục mà runner có thể đọc. Nếu chọn thư mục khác, truyền đường dẫn đó cho runner bằng `run --captures <đường-dẫn>`.
+AI chỉ ghi capture cho Space được cấu hình. Đường dẫn tương đối được tính từ thư mục gốc của workspace. `EVAL_CAPTURE_DIR` phải trỏ đến thư mục mà runner có thể đọc. Nếu chọn thư mục khác, truyền đường dẫn đó cho runner bằng `run --captures <đường-dẫn>`.
 
 ## 4. Chạy năm câu và đọc kết quả
 
