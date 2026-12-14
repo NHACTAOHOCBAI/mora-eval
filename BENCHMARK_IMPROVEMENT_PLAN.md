@@ -1,6 +1,6 @@
 # Checklist khắc phục benchmark và pipeline RAG
 
-**P1.7.1 đạt 90/90 đối chứng. Ưu tiên tiếp theo là P1.8 về bằng chứng bảng.** [0007](results/0007/report.json) đạt 14/15. Pipeline trả lời đúng nội dung và nguồn 12/12 theo Judge, từ chối cụ thể 3/3. Judge gốc chấp nhận 2/3, chấm lại đạt 3/3 và 15/15 tổng thể. Dùng 0007 làm mốc, giữ nguyên báo cáo gốc.
+**P1.9.1 đã triển khai, chờ benchmark 0010.** [0009](results/0009/report.json) đạt 14/15 theo Judge, 12/12 đúng trang nhưng chỉ 11/12 đúng cả nội dung và nguồn. [RAGAS](results/0009/ragas_report.json) ghi nhận Faithfulness 89,38% và Context Recall 100%. Dùng 0009 làm mốc. Giữ nguyên báo cáo cũ.
 
 Làm theo thứ tự dưới đây. Sau mỗi nhóm thay đổi, chạy lại cùng 15 câu dev theo [hướng dẫn benchmark](BENCHMARK_GUIDE.md), giữ nguyên corpus và các model. Ghi lại mã lần chạy và những case đổi kết quả. Chỉ đánh dấu hoàn tất khi đã kiểm tra trace và báo cáo.
 
@@ -120,13 +120,35 @@ Cả ba trace của 0004 đều kết thúc với `insufficient_context`. Mora t
 
 ### P1.8 — Giữ bằng chứng của bảng
 
-- [ ] Đối chiếu PDF, đoạn đã index và context trang 5. Giữ dòng đơn vị đo cùng bảng nếu PDF xác nhận liên kết. Kiểm tra cỡ L 24 cm, XL 26 cm và dung sai ±1 cm. [Capture XL](results/0007/captures/dev-follow-size.json) thiếu cm dù câu trả lời nêu cm.
-- [ ] Xác minh mã hàng liên kết với bảng trang 8 bằng tiêu đề và phạm vi tài liệu. [tech-material-01](results/0007/captures/tech-material-01.json) đạt Judge nhưng còn dè dặt về mã, QC thử lại một lần. Giữ đúng 0,53 m và 74,0 m, không suy ra mã chỉ vì cùng PDF. Kiểm thử với bảng khác mã.
-- [ ] Sau khi sửa, chạy bộ dev và RAGAS cùng cấu hình. Kiểm tra 12/12 đúng nội dung và nguồn, 3/3 từ chối cụ thể đạt Judge, đơn vị và mã có bằng chứng, không tăng số lần thử lại.
+- [x] Đối chiếu PDF, Qdrant và [capture XL](results/0007/captures/dev-follow-size.json). Trang 5 có bảng ở đoạn 12 và đơn vị cm ở đoạn 13, cùng mục kích thước. Trang 8 có mã PEACH1602 ở đoạn 20 và bảng định mức ở đoạn 21. Trang 9 có mã ở đoạn 24 và bảng cân đối ở đoạn 25. Các đoạn này đã có trong index.
+- [x] Sau khi chọn bảng, lấy mã hàng và đơn vị từ đoạn liền kề trong bộ nhớ BM25. Giới hạn theo space, tài liệu và trang có một bảng dữ liệu. Đơn vị phải thuộc cùng mục. Bỏ qua dữ liệu mâu thuẫn. Lưu mã đoạn nguồn trong `tableContext`, kiểm tra từng trích dẫn riêng và kiểm tra đơn vị dung sai.
+- [x] Kiểm tra tìm kiếm trực tiếp với truy vấn đã lưu trên các trang 5, 8, 9. [Chạy lại 6 câu bảng × 2](results/replays/p18-0007-20261213-213919) dùng context 0007 bổ sung dữ liệu index và model thật. 12/12 qua QC ngay lần đầu. L 24 cm, XL 26 cm, dung sai ±1 cm. Định mức PEACH1602 là 0,53 m và 74,0 m, phép tính ra 5,3 m, đối chiếu dẫn trang 8 và 9. Chưa chấm Judge hoặc RAGAS trên replay.
+- [x] Đạt 104 test AI, 2 test trình bày và 21 test runner. Kiểm tra lại trích dẫn của cả 12 lượt theo quy tắc mới.
+- [x] [0008](results/0008/samples.jsonl) đạt 6/6 câu bảng về nội dung và trích dẫn. Cả hai cỡ nhận được đơn vị cm, định mức xác nhận PEACH1602. Cả 15 câu chỉ sinh một lượt. [Faithfulness](results/0008/ragas_report.json) tăng từ 73,61% lên 85,42%, Context Recall đạt 100%. Theo dõi riêng XL, khoen móc và so sánh hai loại chỉ ở P2.1 vì Faithfulness chỉ đạt 0,50 từng câu.
+
+### P1.9 — Dẫn nguồn trực tiếp cho câu hỏi sơ đồ
+
+- [x] Đối chiếu trang 2 PDF với chỉ mục và [trace 0008](results/0008/captures/dev-diagram-rdt22.json). Hình phải ghi ACK0 sau khi nhận pkt1 lỗi. Đoạn 5 chứa đúng chuỗi sự kiện nhưng top 5 chỉ có đoạn 3 ghi ACK1 ở nhánh khác và mô tả hình thiếu chi tiết. Câu trả lời chỉ dẫn nguyên lý ở trang 1.
+- [x] Khi câu hỏi chỉ rõ hình và nhãn sự kiện, bổ sung đoạn chữ cùng space, tài liệu, trang, tiêu đề và vai trò từ chỉ mục đã tải. Giữ nguyên văn từng đoạn, không suy luận trái phải theo thứ tự. Nếu không xác định duy nhất trang phù hợp hoặc vượt ngân sách, giữ nguyên context.
+- [x] Khi có nhóm đoạn trực tiếp, yêu cầu trích ít nhất một đoạn trong nhóm. Thiếu nguồn thì báo `missing_diagram_evidence` và dùng lượt thử lại hiện có. QC kiểm tra nhánh sự kiện.
+- [x] [Replay trên context 0008 bổ sung từ chỉ mục](results/replays/p19-0008-20261213-215800) đạt 5/5 câu ACK0 trích đúng chuỗi sự kiện trang 2 ngay lần đầu. Ba câu hồi quy về mất gói, timeout và định mức đều đúng, định mức cần thử lại một lần. 107 test AI, 2 test trình bày và 21 test runner đạt.
+- [x] [0009](results/0009/samples.jsonl) đạt mục tiêu dẫn nguồn. Trang 2 có ACK0 và ACK1, trang 5 có pkt1 bị mất và gửi lại. Cả 6 câu bảng và 3 câu thiếu căn cứ đều đạt. Khớp 15/15 trace, không có lỗi chấm.
+- [x] [Trace rdt2.2](results/0009/captures/dev-diagram-rdt22.json) cho thấy QC không xác định được vị trí ở lượt đầu. Lượt hai liệt kê cả hai khả năng và trả `answerFound=true` dù chưa kết luận. P95 tăng từ 11,44 lên 19,24 giây.
+
+### P1.9.1 — Giữ vị trí nhánh trong sơ đồ
+
+- [x] Đọc tọa độ từ lớp chữ PDF, ghép sự kiện lặp với dòng kế tiếp nếu khoảng cách và hướng căn chỉnh đủ rõ. Phân biệt trái/phải và trên/dưới. Không gán nhãn khi chỉ có ảnh, trang xoay hoặc nhiều dòng kế tiếp mơ hồ. Yêu cầu parser giữ nhãn (a), (b) khi nhìn rõ.
+- [x] Bổ sung trường `diagram_layout` cho một đoạn mô tả hình trang 2 của doc_table trong space benchmark sau khi kiểm tra hash PDF và đối chiếu nội dung. Không đổi vector. Cần khởi động lại AI để làm mới bộ nhớ BM25. Nếu tạo lại chỉ mục từ văn bản cũ, cần trích xuất lại bố cục từ PDF.
+- [x] Đối chiếu cả hai chuỗi sự kiện với bố cục. Chỉ yêu cầu dẫn đúng nhánh khi xác minh được vị trí. Generation và QC nhận cùng nhãn. Nếu chỉ hỏi một nhánh mà không thể kết luận, yêu cầu báo thiếu bằng chứng.
+- [x] [Thử đầu tiên](results/replays/branches-0009-20261213-222227) có một lượt bên trái bị QC bác vì nguyên lý chung. Đã chỉnh tiêu chí đọc nhãn của hình theo vị trí khi câu hỏi yêu cầu mô tả hình.
+- [x] [Kiểm tra sau sửa](results/replays/verified-0009-20261213-222405) dùng model thật với context lưu sẵn và bố cục đã bổ sung. Bên phải 3/3 ACK0, bên trái 3/3 ACK1, cả 6 lượt dẫn trang 2 ngay lần đầu. Hai lượt cuối bỏ đoạn mô tả hình khỏi top kết quả để kiểm tra tra cứu từ đoạn chữ. Chưa chấm Judge hay RAGAS cho replay. Kiểm tra thêm PDF thật với phần OCR mô phỏng. 111 test AI, 2 test trình bày và 21 test runner đạt.
+- [ ] Chạy 0010 và RAGAS trên dev. Yêu cầu 15/15 theo Judge, 12/12 đúng nội dung và trích dẫn, 3/3 từ chối cụ thể, 15/15 trace. Kiểm tra câu rdt2.2 trả ACK0 và trích nhánh phải trang 2. Đối chiếu số lần thử, P95 và kiểm tra lại nhánh trái riêng ngoài dataset.
 
 ## P2 — Kiểm chứng và cải thiện RAGAS
 
 ### P2.1 — Kiểm chứng độ ổn định RAGAS
+
+- [ ] [Điểm 0009](results/0009/ragas_samples.jsonl) của rdt2.2 có Context Recall 1, Faithfulness 0,60 và Answer Relevancy 0. So sánh cùng đầu ra sau khi sửa vị trí. Phân tích riêng Context Precision giảm từ 61,56% xuống 54,13%.
 
 - [ ] [Điểm 0007](results/0007/ragas_samples.jsonl) cho thấy Faithfulness giảm từ 84,03% xuống 73,61%. Riêng XL giảm từ 1 xuống 0, đóng góp 8,33 điểm phần trăm. Chấm lặp cùng câu trả lời và context để phân biệt biến động Judge với thiếu đơn vị. Sơ đồ rdt2.2 vẫn có Context Recall 0.
 
@@ -153,20 +175,20 @@ Sau khi cố định cấu hình, đánh giá 45 câu test độc lập. Không 
 
 ## Kết quả trên tập dev
 
-| Chỉ số | 0001 | 0002 | 0003 | 0004 | 0005 | 0006 | 0007 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Page Hit | 9/12 | 12/12 | 12/12 | 12/12 | 12/12 | 12/12 | 12/12 |
-| Trả lời câu có đáp án | 6/12 | 11/12 | 12/12 | 12/12 | 11/12 | 12/12 | 12/12 |
-| Đúng nội dung | 5/12 | 10/12 | 10/12 | 12/12 | 11/12 | 12/12 | 12/12 |
-| Đúng trích dẫn | 4/12 | 10/12 | 12/12 | 12/12 | 11/12 | 12/12 | 12/12 |
-| Đúng cả nội dung và trích dẫn | 4/12 | 9/12 | 10/12 | 12/12 | 11/12 | 12/12 | 12/12 |
-| Từ chối sai | 6/12 | 1/12 | 0/12 | 0/12 | 1/12 | 0/12 | 0/12 |
-| Từ chối đạt Judge | 1/3 | 1/3 | 1/3 | 1/3 | 2/3 | 3/3 | 2/3 |
-| Đạt đủ ý theo Judge | 6/15 | 11/15 | 11/15 | 13/15 | 13/15 | 15/15 | 14/15 |
-| Lỗi Judge | 0/15 | 0/15 | 0/15 | 0/15 | 0/15 | 0/15 | 0/15 |
-| Context Precision | 55,02% | 59,67% | 64,77% | 61,52% | 62,59% | 60,68% | 58,03% |
-| Context Recall | 54,17% | 100,00% | 87,50% | 95,83% | 100,00% | 91,67% | 91,67% |
-| Faithfulness | 88,89% | 88,75% | 87,50% | 80,09% | 79,55% | 84,03% | 73,61% |
-| Answer Relevancy | 33,57% | 45,73% | 44,29% | 43,38% | 39,34% | 39,78% | 42,18% |
+| Chỉ số | 0001 | 0002 | 0003 | 0004 | 0005 | 0006 | 0007 | 0008 | 0009 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Page Hit | 9/12 | 12/12 | 12/12 | 12/12 | 12/12 | 12/12 | 12/12 | 12/12 | 12/12 |
+| Trả lời câu có đáp án | 6/12 | 11/12 | 12/12 | 12/12 | 11/12 | 12/12 | 12/12 | 12/12 | 12/12 |
+| Đúng nội dung | 5/12 | 10/12 | 10/12 | 12/12 | 11/12 | 12/12 | 12/12 | 12/12 | 11/12 |
+| Đúng trích dẫn | 4/12 | 10/12 | 12/12 | 12/12 | 11/12 | 12/12 | 12/12 | 11/12 | 12/12 |
+| Đúng cả nội dung và trích dẫn | 4/12 | 9/12 | 10/12 | 12/12 | 11/12 | 12/12 | 12/12 | 11/12 | 11/12 |
+| Từ chối sai | 6/12 | 1/12 | 0/12 | 0/12 | 1/12 | 0/12 | 0/12 | 0/12 | 0/12 |
+| Từ chối đạt Judge | 1/3 | 1/3 | 1/3 | 1/3 | 2/3 | 3/3 | 2/3 | 3/3 | 3/3 |
+| Đạt đủ ý theo Judge | 6/15 | 11/15 | 11/15 | 13/15 | 13/15 | 15/15 | 14/15 | 15/15 | 14/15 |
+| Lỗi Judge | 0/15 | 0/15 | 0/15 | 0/15 | 0/15 | 0/15 | 0/15 | 0/15 | 0/15 |
+| Context Precision | 55,02% | 59,67% | 64,77% | 61,52% | 62,59% | 60,68% | 58,03% | 61,56% | 54,13% |
+| Context Recall | 54,17% | 100,00% | 87,50% | 95,83% | 100,00% | 91,67% | 91,67% | 100,00% | 100,00% |
+| Faithfulness | 88,89% | 88,75% | 87,50% | 80,09% | 79,55% | 84,03% | 73,61% | 85,42% | 89,38% |
+| Answer Relevancy | 33,57% | 45,73% | 44,29% | 43,38% | 39,34% | 39,78% | 42,18% | 46,85% | 42,48% |
 
-Faithfulness và Answer Relevancy lần lượt chấm 6, 11, 12, 12, 11, 12 và 12 câu. Context Precision và Context Recall đều chấm 12 câu ở mỗi lượt.
+Faithfulness và Answer Relevancy lần lượt chấm 6, 11, 12, 12, 11, 12, 12, 12 và 12 câu. Context Precision và Context Recall đều chấm 12 câu ở mỗi lượt.
