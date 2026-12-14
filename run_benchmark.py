@@ -351,6 +351,8 @@ def cleanup_captures(directory, captures, rows):
 def answer_state(row):
     if row.get("httpStatus") != 200 or row.get("error"):
         return None
+    if row.get("outcome") == "clarification":
+        return "clarification"
     if row.get("answerFound") is True and (row.get("answer") or "").strip():
         return "answered"
     if row.get("answerFound") is False and row.get("outcome") == "insufficient_evidence":
@@ -371,9 +373,34 @@ def analyze_case(row, documents, capture):
         missing = [{"document": g["document"], "pages": g["pages"]} for g in groups
                    if not any((documents[g["document"]], page) in pages for page in g["pages"])]
         row.update(pageHit=not missing, missingEvidenceGroups=missing)
-    if answer_state(row) != "refused":
-        return
     steps = (capture or {}).get("steps", [])
+    row["qcAccepted"] = next((s.get("outcome") == "accepted" for s in reversed(steps)
+                              if s.get("name") == "evaluator"), None)
+    state = answer_state(row)
+    if state == "clarification":
+        reason = next((s["reason"] for s in steps if s.get("name") == "retrieval" and s.get("reason")), None)
+        row.update(failureStage="routing", failureReason=reason or "clarification")
+        return
+    if state == "answered" and row["pageHit"] is False:
+        # Require the same chunk to fall out of the top k in the same search task.
+        missing_pages = {(documents[g["document"]], p) for g in row["missingEvidenceGroups"] for p in g["pages"]}
+        leaders = set()
+        for step in steps:
+            task = (step.get("round"), step.get("taskIndex"))
+            if step.get("name") == "rrf_merge":
+                leaders.update((task, c["chunkId"]) for c in step.get("chunks", [])
+                               if c.get("rank") == 1 and c.get("chunkId")
+                               and (c.get("documentId"), c.get("pageNumber")) in missing_pages)
+            if step.get("name") == "rerank" and step.get("limit") and any(
+                    (task, c.get("chunkId")) in leaders and c.get("rank", 0) > step["limit"]
+                    for c in step.get("chunks", [])):
+                row.update(failureStage="reranking", failureReason="rrf_leader_outside_top_k")
+                return
+        if any(step.get("name") in ("retrieval", "rrf_merge") for step in steps):
+            row.update(failureStage="retrieval", failureReason="missing_required_page")
+        return
+    if state != "refused":
+        return
     reason = next((step.get("reason") for step in reversed(steps)
                    if step.get("name") == "finalize"), None) or "unknown"
     stage = "unknown"
@@ -410,15 +437,17 @@ def analyze_run(directory, rows, metadata):
 def rates(answers):
     measured = [r for r in answers if r.get("pageHit") is not None]
     states = Counter(answer_state(r) for r in answers)
-    known = len(answers) - states[None]
+    total = len(answers)
     hits = sum(r["pageHit"] for r in measured)
     return {
         "pageHitCases": hits, "pageHitUnknownCases": len(answers) - len(measured),
         "pageHitRate": hits / len(measured) if measured else None,
         "answeredCases": states["answered"], "falseRefusalCases": states["refused"],
         "answerUnknownCases": states[None],
-        "answerRate": states["answered"] / known if known else None,
-        "falseRefusalRate": states["refused"] / known if known else None,
+        "unnecessaryClarificationCases": states["clarification"],
+        "unnecessaryClarificationRate": states["clarification"] / total if total else None,
+        "answerRate": states["answered"] / total if total else None,
+        "falseRefusalRate": states["refused"] / total if total else None,
     }
 
 
@@ -475,6 +504,9 @@ def report(run_id, rows):
               and answer_state(r) == "refused"]
     stages = Counter(r.get("failureStage") or "unknown" for r in failed)
     summary["failureAnalysis"] = {
+        "pipelineByStage": dict(Counter(r["failureStage"] for r in rows if r.get("failureStage"))),
+        "incorrectAnswersAfterQc": [r["caseId"] for r in rows if r.get("qcAccepted")
+                                    and r.get("requiredPointsPass") is False and answer_state(r) == "answered"],
         "falseRefusals": len(failed),
         "byReason": dict(Counter(r.get("failureReason") or "unknown" for r in failed)),
         "byStage": {k: stages[k] for k in ("retrieval", "generation", "citation_validation", "numerical_validation",
@@ -843,6 +875,19 @@ def saved_input_metadata(previous_report):
             if name in previous_report}
 
 
+def ragas_contexts(capture, *, include_positions=True):
+    contexts = []
+    for source in capture.get("sources", []):
+        text = source.get("text")
+        if not isinstance(text, str) or not text.strip():
+            continue
+        position = source.get("diagramPosition")
+        if include_positions and isinstance(position, str) and position.strip():
+            text = f"[Vị trí trong sơ đồ: {position.strip()}]\n{text}"
+        contexts.append(text)
+    return contexts
+
+
 def ragas_log(message):
     print(f"[ragas] {message}", file=sys.stderr, flush=True)
 
@@ -867,7 +912,7 @@ async def score_ragas_run(args, client):
     from ragas.embeddings.base import embedding_factory
     from ragas.llms import llm_factory
     from ragas.metrics.collections import (
-        AnswerRelevancy, ContextPrecisionWithReference, ContextRecall,
+        ContextPrecisionWithReference, ContextRecall,
         Faithfulness,
     )
 
@@ -875,10 +920,12 @@ async def score_ragas_run(args, client):
     rows = [json.loads(line) for line in (directory / "samples.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
     ragas_log(f"Loaded {len(rows)} cases. Initializing metrics...")
     llm = llm_factory(args.judge_model, client=client)
-    embeddings = embedding_factory("openai", model="text-embedding-3-small", client=client)
+    from relevance_metrics import EMBEDDING, RelevanceMetrics
+    embeddings = embedding_factory("openai", model=EMBEDDING, client=client)
+    relevancy = RelevanceMetrics(llm, embeddings)
     metrics = {
         "faithfulness": (Faithfulness(llm=llm), ("response", "retrieved_contexts")),
-        "answerRelevancy": (AnswerRelevancy(llm=llm, embeddings=embeddings), ("response",)),
+        **{name: (metric, ("response",)) for name, metric in relevancy.metrics.items()},
         "contextPrecision": (ContextPrecisionWithReference(llm=llm), ("reference", "retrieved_contexts")),
         "contextRecall": (ContextRecall(llm=llm), ("reference", "retrieved_contexts")),
     }
@@ -891,8 +938,7 @@ async def score_ragas_run(args, client):
         if expected_answer:
             try:
                 capture = read_capture(directory, row)
-                contexts = [src["text"] for src in capture.get("sources", [])
-                            if isinstance(src.get("text"), str) and src["text"].strip()]
+                contexts = ragas_contexts(capture)
             except (OSError, ValueError, KeyError, AttributeError, TypeError) as error:
                 capture_error = str(error) if type(error) is ValueError else type(error).__name__
         inputs = {"response": row.get("answer"), "retrieved_contexts": contexts,
@@ -924,11 +970,16 @@ async def score_ragas_run(args, client):
 
             timer = loop.call_later(15, heartbeat)
             try:
-                score = await scorer.ascore(user_input=row["question"], **{field: inputs[field] for field in fields})
-                value = float(score.value)
+                details = {}
+                if name in relevancy.metrics:
+                    details = await relevancy.score(name, row["question"], inputs["response"])
+                    value = details.pop("score")
+                else:
+                    score = await scorer.ascore(user_input=row["question"], **{field: inputs[field] for field in fields})
+                    value = float(score.value)
                 if not 0 <= value <= 1:
                     raise ValueError("Invalid score")
-                result["metrics"][name] = {"status": "scored", "score": value}
+                result["metrics"][name] = {"status": "scored", "score": value, **details}
             except Exception as error:
                 result["metrics"][name] = {"status": "error", "reason": type(error).__name__}
                 ragas_log(f"{prefix} {name} error ({type(error).__name__})")
@@ -943,12 +994,16 @@ async def score_ragas_run(args, client):
             result["reason"] = next(item["reason"] for item in outcomes if item["status"] == result["status"])
         results.append(result)
     aggregates = {}
+    eligible = sum(r.get("expected", {}).get("behavior") != "insufficient_evidence" for r in rows)
     for name in metrics:
         scores = [r["metrics"][name]["score"] for r in results if r.get("metrics", {}).get(name, {}).get("status") == "scored"]
         aggregates[name] = {"mean": sum(scores) / len(scores) if scores else None, "scored": len(scores),
+                            "eligible": eligible, "coverage": len(scores) / eligible if eligible else None,
                             "errors": sum(r.get("metrics", {}).get(name, {}).get("status") == "error" for r in results),
                             "skipped": sum(r.get("metrics", {}).get(name, {}).get("status") == "skipped" for r in results)}
-    summary = {"judgeModel": args.judge_model, "ragasVersion": version("ragas"), "total": len(results),
+    summary = {"judgeModel": args.judge_model, "ragasVersion": version("ragas"),
+               "relevancyConfig": relevancy.config(),
+               "contextFormat": "text+diagramPosition", "total": len(results),
                "scored": sum(r["status"] == "scored" for r in results), "skipped": sum(r["status"] == "skipped" for r in results),
                "errors": sum(r["status"] == "error" for r in results), "metrics": aggregates}
     (directory / "ragas_samples.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in results), encoding="utf-8")

@@ -1,6 +1,20 @@
 # Checklist khắc phục benchmark và pipeline RAG
 
-**P1.9.1 đã triển khai, chờ benchmark 0010.** [0009](results/0009/report.json) đạt 14/15 theo Judge, 12/12 đúng trang nhưng chỉ 11/12 đúng cả nội dung và nguồn. [RAGAS](results/0009/ragas_report.json) ghi nhận Faithfulness 89,38% và Context Recall 100%. Dùng 0009 làm mốc. Giữ nguyên báo cáo cũ.
+**P2.6 đã triển khai, chờ kiểm tra lại độ ổn định trên dev.** [0013](results/0013/report.json) và [0014](results/0014/report.json) đạt 15/15. [0015](results/0015/report.json) chỉ đạt 12/15. Chưa chốt cấu hình cho 45 câu test.
+
+| Chỉ số | 0013 | 0014 | 0015 |
+|---|---:|---:|---:|
+| Đúng cả nội dung và trích dẫn | 12/12 | 12/12 | 9/12 |
+| Page Hit | 12/12 | 12/12 | 9/12 |
+| Trả lời trên toàn bộ câu có đáp án | 12/12 | 12/12 | 10/12 |
+| Chấm RAGAS trên câu có đáp án | 12/12 | 12/12 | 10/12 |
+| Faithfulness | 74,31% | 87,64% | 83,33% |
+| Answer Relevancy Vi | 70,87% | 71,19% | 68,16% |
+| Context Precision | 86,03% | 87,36% | 82,26% |
+| Context Recall | 100% | 100% | 100% |
+| P50 / P95 (giây) | 7,750 / 11,109 | 8,657 / 11,750 | 7,656 / 19,625 |
+
+0015 có hai câu yêu cầu làm rõ trước truy xuất. Báo cáo gốc loại chúng khỏi mẫu số Answer Rate. Bảng trên tính lại từ samples.jsonl. RAGAS bỏ qua hai câu này ở cả 5 metric. Trên 10 câu chấm chung, trung bình ± độ lệch chuẩn mẫu qua ba lượt là Faithfulness 82,22 ± 7,56%, Answer Relevancy 51,16 ± 1,67%, bản tiếng Việt 70,26 ± 1,82%, Context Precision 84,43 ± 2,58% và Context Recall 100 ± 0%.
 
 Làm theo thứ tự dưới đây. Sau mỗi nhóm thay đổi, chạy lại cùng 15 câu dev theo [hướng dẫn benchmark](BENCHMARK_GUIDE.md), giữ nguyên corpus và các model. Ghi lại mã lần chạy và những case đổi kết quả. Chỉ đánh dấu hoàn tất khi đã kiểm tra trace và báo cáo.
 
@@ -142,26 +156,54 @@ Cả ba trace của 0004 đều kết thúc với `insufficient_context`. Mora t
 - [x] Đối chiếu cả hai chuỗi sự kiện với bố cục. Chỉ yêu cầu dẫn đúng nhánh khi xác minh được vị trí. Generation và QC nhận cùng nhãn. Nếu chỉ hỏi một nhánh mà không thể kết luận, yêu cầu báo thiếu bằng chứng.
 - [x] [Thử đầu tiên](results/replays/branches-0009-20261213-222227) có một lượt bên trái bị QC bác vì nguyên lý chung. Đã chỉnh tiêu chí đọc nhãn của hình theo vị trí khi câu hỏi yêu cầu mô tả hình.
 - [x] [Kiểm tra sau sửa](results/replays/verified-0009-20261213-222405) dùng model thật với context lưu sẵn và bố cục đã bổ sung. Bên phải 3/3 ACK0, bên trái 3/3 ACK1, cả 6 lượt dẫn trang 2 ngay lần đầu. Hai lượt cuối bỏ đoạn mô tả hình khỏi top kết quả để kiểm tra tra cứu từ đoạn chữ. Chưa chấm Judge hay RAGAS cho replay. Kiểm tra thêm PDF thật với phần OCR mô phỏng. 111 test AI, 2 test trình bày và 21 test runner đạt.
-- [ ] Chạy 0010 và RAGAS trên dev. Yêu cầu 15/15 theo Judge, 12/12 đúng nội dung và trích dẫn, 3/3 từ chối cụ thể, 15/15 trace. Kiểm tra câu rdt2.2 trả ACK0 và trích nhánh phải trang 2. Đối chiếu số lần thử, P95 và kiểm tra lại nhánh trái riêng ngoài dataset.
+- [x] [0010](results/0010/samples.jsonl) đạt 15/15 theo Judge, 12/12 đúng nội dung và trích dẫn, 3/3 từ chối đúng, 15/15 trace. Cả 15 câu sinh một lần. rdt2.2 trả ACK0, trích nhánh phải trang 2 trong 6,859 giây, giảm từ hai lần sinh và 19,235 giây ở 0009.
 
 ## P2 — Kiểm chứng và cải thiện RAGAS
 
 ### P2.1 — Kiểm chứng độ ổn định RAGAS
 
-- [ ] [Điểm 0009](results/0009/ragas_samples.jsonl) của rdt2.2 có Context Recall 1, Faithfulness 0,60 và Answer Relevancy 0. So sánh cùng đầu ra sau khi sửa vị trí. Phân tích riêng Context Precision giảm từ 61,56% xuống 54,13%.
+- [x] [Điểm 0010](results/0010/ragas_samples.jsonl) cho thấy chỉ rdt2.2 mất Recall (0), Faithfulness cũng bằng 0. Capture có S6 trái ACK1 và S7 phải ACK0. Runner cũ chỉ gửi text, làm mất vị trí. Chưa xác định mức ảnh hưởng tới điểm.
+- [x] Giữ diagramPosition cho cả hai nhánh trong context RAGAS, giữ nguyên thứ tự và nội dung nguồn. Báo cáo mới ghi contextFormat. [verify_ragas.py](verify_ragas.py) đã tạo thử 6 bộ đầu vào. Kiểm thử offline đạt 23/23 với phản hồi LLM mô phỏng.
+- [x] [Replay 0010](results/replays/ragas-0010-20261214-191924-288367/summary.json) bằng `eval/verify_ragas.py` có 60/60 phép chấm hợp lệ. Điểm từng cấu hình giống nhau cả 5 lần. Context Recall đều 1, kể cả rdt2.2 bản gốc từng nhận 0 trong 0010. Thêm nhãn vị trí không đổi điểm.
+- [x] Đối chiếu [lý do](results/replays/ragas-0010-20261214-191924-288367/scores.jsonl) với [đầu vào](results/replays/ragas-0010-20261214-191924-288367/inputs.json). Faithfulness rdt2.2 bằng 0 ở cả hai dạng. Lượt đầu viện dẫn mất gói và timeout dù S7 ghi nhận pkt1 lỗi rồi gửi ACK0. Recall xét câu tham chiếu ngắn hơn, chỉ nêu ACK0.
+- [x] Faithfulness của tech-material-01 đạt 0,50 và dev-material-compare đạt 0,667. Dòng cotton 74,0 m và mã PEACH1602 cùng có trong S1 và S5 tương ứng. Lượt đầu Judge bỏ qua liên hệ mã hàng hoặc nhầm bảng. dev-calc-cloth đạt 0,75 do điều kiện chưa cộng tỷ lệ cấp phát đến từ câu hỏi. dev-follow-size đạt 1.
+- [x] Triển khai `--diagnose` trong [verify_ragas.py](verify_ragas.py). Đã kiểm tra [8 đầu vào](results/replays/diagnostic-0010-20261214-192721-530698/inputs.json) và chạy 25/25 test thành công. Mỗi cặp giữ nguyên câu hỏi, câu trả lời và đáp án tham chiếu của 0010. Bản gốc dùng text như lần chạy 0010.
+  - rdt2.2 bỏ riêng S3 trang 5 để kiểm tra ảnh hưởng của nguồn chứa mô tả mất gói. Giữ cả hai nhánh trang 2. Thay đổi điểm chỉ phản ánh tác động của cả đoạn S3.
+  - tech-material-01 và dev-material-compare giữ đủ nguồn, thêm mã tài liệu, trang và lặp lại hàng tên cột. Capture không có tiêu đề bảng riêng.
+  - dev-calc-cloth thêm câu hỏi có nhãn riêng vào context để kiểm tra nhận định về tỷ lệ cấp phát. Đây là phép thử chẩn đoán, câu hỏi không phải bằng chứng tài liệu.
+- [x] [Đối chứng](results/replays/diagnostic-0010-20261214-192911-972574/comparison.json) có 40/40 điểm Faithfulness hợp lệ. Đã kiểm tra [từng phán quyết](results/replays/diagnostic-0010-20261214-192911-972574/scores.jsonl).
+  - rdt2.2 vẫn 0/5 sau khi bỏ S3. Cả 5 lượt viện dẫn ACK1. Phát biểu đem chấm thiếu điều kiện “hình bên phải”. Hai nhánh S6 và S7 vẫn cùng xuất hiện. Chưa thể quy lỗi cho S3.
+  - tech-material-01 giữ 50%. Thêm tiêu đề cột chưa giải quyết liên hệ giữa định mức và mỗi sản phẩm. dev-material-compare từ 70% xuống 66,67% do duy nhất lượt 3 bản gốc chấp nhận tên chỉ cotton. Cả 10 lượt bác phát biểu hai bảng cùng ghi 74 m. Chưa có bằng chứng nên đổi định dạng bảng.
+  - dev-calc-cloth từ 75% lên 100%. Cả 5 lượt gốc bác điều kiện chưa cộng tỷ lệ cấp phát. Giữ câu hỏi ngoài nguồn trong phép đo chính thức, ghi nhận riêng điều kiện do người dùng cung cấp.
+- [x] [Công cụ đối chứng](verify_relevance.py) cố định phát biểu gốc và bản ghi rõ “trong hình rdt2.2 bên phải”. Mỗi bản được kiểm tra 3 lần trên từng nhóm nguồn có nhãn gồm S7, S6/S7 và toàn bộ context. Dùng riêng bước kiểm chứng phát biểu của RAGAS 0.4.4.
+- [x] [18 phán quyết](results/replays/relevance-0010-20261214-194109-260118/scores.jsonl) cho thấy phát biểu gốc đạt 0/3 ở từng nhóm nguồn. Thêm điều kiện bên phải đạt 3/3 trên S7, 3/3 trên S6/S7 và 0/3 trên toàn bộ nguồn. Ghi nhận độ nhạy với cách diễn đạt và ngữ cảnh. Chốt đối chứng trên 0010, không thay điểm Faithfulness chính thức.
 
-- [ ] [Điểm 0007](results/0007/ragas_samples.jsonl) cho thấy Faithfulness giảm từ 84,03% xuống 73,61%. Riêng XL giảm từ 1 xuống 0, đóng góp 8,33 điểm phần trăm. Chấm lặp cùng câu trả lời và context để phân biệt biến động Judge với thiếu đơn vị. Sơ đồ rdt2.2 vẫn có Context Recall 0.
+<details>
+<summary>Các quan sát cũ để tham khảo khi điều tra hồi quy</summary>
 
-- [ ] Đối chiếu [điểm 0006](results/0006/ragas_samples.jsonl) với nguồn sơ đồ `dev-diagram-rdt22`. Đây là câu duy nhất có Context Recall 0, Faithfulness 0,50 dù Judge và citation đạt. Chấm lặp cùng dữ liệu trước khi kết luận retrieval giảm.
+- [Điểm 0009](results/0009/ragas_samples.jsonl) của rdt2.2 có Context Recall 1, Faithfulness 0,60 và Answer Relevancy 0. So sánh cùng đầu ra sau khi sửa vị trí. Phân tích riêng Context Precision giảm từ 61,56% xuống 54,13%.
 
-- [ ] So sánh Faithfulness và Answer Relevancy của [0004](results/0004/ragas_samples.jsonl) và [0005](results/0005/ragas_samples.jsonl) trên cùng 11 câu có phản hồi.
-- [ ] Kiểm tra [điểm từng câu 0003](results/0003/ragas_samples.jsonl). Context Recall giảm từ 100% xuống 87,5% do `dev-diagram-rdt22` (0) và `dev-material-compare` (0,5). Cả hai vẫn đạt Judge và citation. So sánh context và chấm lặp trên cùng dữ liệu trước khi kết luận retrieval suy giảm.
-- [ ] Đối chiếu [điểm 0004](results/0004/ragas_samples.jsonl) với các phát biểu trong câu trả lời. Ưu tiên `tech-material-01` (Faithfulness 0,50, Answer Relevancy 0) và `dev-material-compare` (Answer Relevancy 0,113). Kiểm tra mã hàng, đơn vị, thông tin ngoài câu hỏi và chạy chấm lặp trên bản sao trước khi thay đổi retrieval hoặc prompt.
-- [ ] Kiểm tra cách giữ liên kết giữa tiêu đề bảng, đơn vị và dòng dữ liệu trên cùng trang. Nếu xác nhận thiếu căn cứ, sửa riêng rồi đo lại Faithfulness với mục tiêu ≥ 85%.
+- [Điểm 0007](results/0007/ragas_samples.jsonl) cho thấy Faithfulness giảm từ 84,03% xuống 73,61%. Riêng XL giảm từ 1 xuống 0, đóng góp 8,33 điểm phần trăm. Chấm lặp cùng câu trả lời và context để phân biệt biến động Judge với thiếu đơn vị. Sơ đồ rdt2.2 vẫn có Context Recall 0.
+
+- Đối chiếu [điểm 0006](results/0006/ragas_samples.jsonl) với nguồn sơ đồ `dev-diagram-rdt22`. Đây là câu duy nhất có Context Recall 0, Faithfulness 0,50 dù Judge và citation đạt. Chấm lặp cùng dữ liệu trước khi kết luận retrieval giảm.
+
+- So sánh Faithfulness và Answer Relevancy của [0004](results/0004/ragas_samples.jsonl) và [0005](results/0005/ragas_samples.jsonl) trên cùng 11 câu có phản hồi.
+- Kiểm tra [điểm từng câu 0003](results/0003/ragas_samples.jsonl). Context Recall giảm từ 100% xuống 87,5% do `dev-diagram-rdt22` (0) và `dev-material-compare` (0,5). Cả hai vẫn đạt Judge và citation. So sánh context và chấm lặp trên cùng dữ liệu trước khi kết luận retrieval suy giảm.
+- Đối chiếu [điểm 0004](results/0004/ragas_samples.jsonl) với các phát biểu trong câu trả lời. Ưu tiên `tech-material-01` (Faithfulness 0,50, Answer Relevancy 0) và `dev-material-compare` (Answer Relevancy 0,113). Kiểm tra mã hàng, đơn vị, thông tin ngoài câu hỏi và chạy chấm lặp trên bản sao trước khi thay đổi retrieval hoặc prompt.
+- Kiểm tra cách giữ liên kết giữa tiêu đề bảng, đơn vị và dòng dữ liệu trên cùng trang. Nếu xác nhận thiếu căn cứ, sửa riêng rồi đo lại Faithfulness với mục tiêu ≥ 85%.
+
+</details>
 
 ### P2.2 — Kiểm tra Answer Relevancy tiếng Việt
 
-- [ ] Đối chiếu câu hỏi sinh ngược, ngôn ngữ, embedding và điểm Judge cho `os-interrupt-01` (đúng nhưng Answer Relevancy 0,26) và `dev-material-compare` (đủ ý và đúng nguồn ở 0002, điểm vẫn bằng 0). Ghi nhận nguyên nhân trước khi thay model hoặc điều chỉnh cách chấm.
+- [x] Đã tạo đầu vào từ 12 câu có đáp án của 0010, kiểm tra offline 27/27 test với API mô phỏng. Giữ nguyên embedding text-embedding-3-small và câu trả lời. So sánh prompt mặc định với bản yêu cầu sinh câu hỏi bằng tiếng Việt. Mỗi cấu hình sinh 3 câu hỏi cho mỗi câu trả lời.
+- [x] [Đối chứng 12 cặp](results/replays/relevance-0010-20261214-194109-260118/summary.json) không lỗi. Điểm lưu 46,05%, chạy lại mặc định 45,67%, yêu cầu sinh câu hỏi tiếng Việt 66,57% (+20,89 điểm phần trăm trên số chưa làm tròn). 11/12 câu tăng, rdt-timeout-01 giảm 4,59 điểm. Đây là thay đổi cách đo trên cùng câu trả lời.
+- [x] Câu so sánh chỉ còn 35,60% ở bản tiếng Việt vì câu hỏi sinh ngược chỉ đề cập một bảng. Câu nối tiếp đạt 51,46%. Nhiều bộ ba câu hỏi bị trùng. Không có trường hợp cả ba đều bị đánh dấu né tránh. Chưa thể tách tác động của ngôn ngữ khỏi thay đổi nội dung câu hỏi.
+
+### P2.2.1 — Chấm song song từ lần chạy mới
+
+- [x] Runner và công cụ replay dùng chung [relevance_metrics.py](relevance_metrics.py). Giữ answerRelevancy mặc định, bổ sung answerRelevancyVi, ghi câu hỏi ngược, cosine, cờ né tránh và cấu hình. Kiểm thử offline với RAGAS 0.4.4 và phản hồi mô phỏng.
+- [x] [RAGAS 0012](results/0012/ragas_report.json) chấm riêng 5 metric, mỗi metric chấm 12 câu, bỏ qua 3 câu thiếu căn cứ, không lỗi. Không lấy điểm cao hơn giữa hai cấu hình.
 
 ### P2.3 — Kiểm tra độ ổn định toàn pipeline
 
@@ -171,24 +213,61 @@ Sau khi cố định cấu hình, đánh giá 45 câu test độc lập. Không 
 
 ### P2.4 — Kiểm tra Context Precision
 
-- [ ] Xem các đoạn đứng trước bằng chứng đúng ở câu có điểm thấp. Chỉ thử điều chỉnh thứ hạng khi xác nhận có đoạn dư thừa. Giữ Page Hit 12/12 và Context Recall 100% trên dev.
+- [x] Đối chiếu chunkId trong context_selection với sources của [0010](results/0010/samples.jsonl). Cả 7 đoạn bảng dưới đây đều được đánh dấu table_match. Cơ chế select_evidence thay phần tử cuối chưa được bảo vệ khi đoạn bảng nằm ngoài top k. Điều này giữ bằng chứng nhưng thường xếp sau các đoạn mô tả hình.
+
+| Ca | Trang | Hạng sau reranking theo truy vấn con | Vị trí cuối |
+|---|---:|---:|---|
+| tech-size-01 | 5 | 6 | S5 |
+| tech-material-01 | 8 | 1 | S1 |
+| dev-table-hook | 8 | 9 | S5 |
+| dev-calc-cloth | 8 | 6 | S5 |
+| dev-material-compare | 8 | 10 | S5 |
+| dev-material-compare | 9 | 17 | S7 |
+| dev-follow-size | 5 | 6 | S5 |
+
+- [x] Mô phỏng offline trên 15 capture bằng cách đưa các đoạn table_match đã chọn lên trước sau khi gộp truy vấn, giữ thứ tự tương đối trong từng nhóm. Giữ nguyên toàn bộ nguồn ở 15/15 ca. Có 5 ca đổi thứ tự, trong đó dev-material-compare đưa S5 và S7 lên hai vị trí đầu. Không dùng đáp án, trang kỳ vọng hoặc trích dẫn để xếp hạng. Chưa đo tác động lên điểm RAGAS hay câu trả lời.
+- [x] Pipeline đánh dấu đoạn table_match trên bản sao, gộp theo tài liệu và chunkId, ưu tiên bảng khớp sau khi áp dụng giới hạn ngữ cảnh và trước khi gán mã trích dẫn. Giữ thứ tự trong từng nhóm và nhận cả kết quả khớp ở truy vấn con sau. 113/113 test AI đạt.
+- [x] [0012](results/0012/samples.jsonl) có bảng đúng ở S1 trên 6/6 câu, câu so sánh có cả S1 trang 9 và S2 trang 8. Context Precision nhóm bảng tăng từ 42,38% lên 91,67%. Page Hit 12/12, từ chối đúng 3/3, ACK0 đúng trang 2. Đã thay đổi nhãn vị trí sơ đồ và một số câu trả lời nên chưa thể quy toàn bộ mức tăng cho thứ tự nguồn.
+
+### P2.5 — Phân biệt tra cứu bảng và đọc đề mục
+
+- [x] Trace dev-material-compare cho thấy hai task search lần lượt tải trang, chuyển sang hybrid_search và ghi limited. Không có dấu hiệu hết ngân sách. Nhánh không tìm thấy tiêu đề đánh dấu partial_coverage. Hai bảng có đủ tên chỉ, nhưng phần trả lời bổ sung gán mét cho 107, 108 và 1 dù dòng có ghi chú Cuộn. Judge chỉ yêu cầu so sánh tên.
+- [x] [Điểm chi tiết](results/0012/ragas_samples.jsonl) cho thấy cả hai cấu hình đánh dấu noncommittal ở 3/3 câu hỏi ngược, khiến điểm bằng 0. Chưa xác định nguyên nhân là câu cảnh báo.
+- [x] Yêu cầu search giữ tên bảng trong query, chỉ dùng section khi thật sự giới hạn đề mục. Ghi section_heading_not_found khi phải tìm thay thế. Giữ cảnh báo cho trường hợp thiếu phạm vi. Hướng dẫn sinh câu trả lời và QC kiểm tra ghi chú, không tự suy đơn vị giao nhận từ định mức, giới hạn câu hỏi tên ở tên từng bảng. 115 test AI và 28 test benchmark đạt.
+- [x] [Đối chứng cảnh báo](results/replays/coverage-0012-20261214-202622-810999/summary.json) trên dev-material-compare đạt 12/12 phép chấm hợp lệ. Bỏ riêng cảnh báo cuối làm điểm trung bình tăng từ 0 lên 31,37% (mặc định) và 60,73% (tiếng Việt). [Chi tiết](results/replays/coverage-0012-20261214-202622-810999/scores.jsonl) cho thấy cả 18/18 câu hỏi sinh ngược ở bản gốc bị đánh dấu noncommittal, so với 0/18 khi bỏ cảnh báo. Cosine tiếng Việt vẫn xấp xỉ 0,607 ở cả hai bản. Chỉ kết luận cho câu này. Giữ nguyên cảnh báo khi thiếu căn cứ và điểm chính thức 0012.
+- [x] 0013 trả lời đúng tên và dẫn trang 8, 9, không thừa số liệu hay cảnh báo. 0014 và 0015 cũng trả lời và dẫn đúng hai trang. Chưa đạt độ ổn định toàn pipeline do ba lỗi khác ở 0015.
+
+### P2.6 — Xử lý ba lỗi phát hiện ở 0015
+
+- [x] P2.6.1. Với câu hỏi tính toán hoặc đối chiếu đủ cụ thể trong một tài liệu, tìm căn cứ rồi dùng vòng kiểm tra bổ sung để quyết định có cần làm rõ. Giữ câu hỏi làm rõ nếu không tìm thấy nguồn, kiểm tra lỗi hoặc đối tượng còn mơ hồ.
+- [x] P2.6.2. Giữ tối đa một đoạn TEXT đầu RRF nếu cả hai nhánh xếp trong top k, ít nhất một nhánh xếp đầu, không có bảng được bảo vệ và vị trí cuối là TEXT. Mô phỏng trên trace 0013–0015 đưa trang 19 trở lại cho os-interrupt-01 ở 0015. Hai lượt dev-diagram-lost-data đổi đoạn phụ nhưng giữ nguồn trang 5. Chưa đo phản hồi mới.
+- [x] P2.6.3. Hướng dẫn QC bác câu trả lời chuyển chủ đề khi thiếu bằng chứng chính. Khi thử lại, yêu cầu báo thiếu căn cứ nếu vẫn không trả lời được.
+- [x] P2.6.4. Dùng toàn bộ câu có đáp án làm mẫu số, tách clarification, ghi tỷ lệ chấm theo metric, phân loại routing và reranking, ghi ca QC chấp nhận nhưng Judge đánh trượt. Kiểm tra offline 0015 cho kết quả 10/12 trả lời, 2/12 làm rõ, một lỗi reranking. Giữ nguyên báo cáo gốc. 118 test AI và 29 test benchmark đạt.
+- [ ] Khởi động lại AI với capture theo [hướng dẫn](BENCHMARK_GUIDE.md). Chạy 0016, kiểm tra dev-calc-cloth (5,3 m), dev-io-timing (trang 25 và 27), os-interrupt-01 (trang 19), sơ đồ mất gói (trang 5), đủ 12/12 mẫu cho mỗi metric và ba ca thiếu bằng chứng. Nếu đạt, lặp lại cùng cấu hình để chốt P2.3.
+
+Lệnh run xóa lịch sử trong Space benchmark riêng. Cả hai lệnh có chi phí API. Dùng mã thực tế nếu khác 0016.
+
+```powershell
+python eval/run_benchmark.py run --dataset eval/datasets/golden_defense_v1.jsonl --split dev
+.\eval\.venv\Scripts\python.exe eval/run_benchmark.py ragas eval/results/0016
+```
 
 ## Kết quả trên tập dev
 
-| Chỉ số | 0001 | 0002 | 0003 | 0004 | 0005 | 0006 | 0007 | 0008 | 0009 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Page Hit | 9/12 | 12/12 | 12/12 | 12/12 | 12/12 | 12/12 | 12/12 | 12/12 | 12/12 |
-| Trả lời câu có đáp án | 6/12 | 11/12 | 12/12 | 12/12 | 11/12 | 12/12 | 12/12 | 12/12 | 12/12 |
-| Đúng nội dung | 5/12 | 10/12 | 10/12 | 12/12 | 11/12 | 12/12 | 12/12 | 12/12 | 11/12 |
-| Đúng trích dẫn | 4/12 | 10/12 | 12/12 | 12/12 | 11/12 | 12/12 | 12/12 | 11/12 | 12/12 |
-| Đúng cả nội dung và trích dẫn | 4/12 | 9/12 | 10/12 | 12/12 | 11/12 | 12/12 | 12/12 | 11/12 | 11/12 |
-| Từ chối sai | 6/12 | 1/12 | 0/12 | 0/12 | 1/12 | 0/12 | 0/12 | 0/12 | 0/12 |
-| Từ chối đạt Judge | 1/3 | 1/3 | 1/3 | 1/3 | 2/3 | 3/3 | 2/3 | 3/3 | 3/3 |
-| Đạt đủ ý theo Judge | 6/15 | 11/15 | 11/15 | 13/15 | 13/15 | 15/15 | 14/15 | 15/15 | 14/15 |
-| Lỗi Judge | 0/15 | 0/15 | 0/15 | 0/15 | 0/15 | 0/15 | 0/15 | 0/15 | 0/15 |
-| Context Precision | 55,02% | 59,67% | 64,77% | 61,52% | 62,59% | 60,68% | 58,03% | 61,56% | 54,13% |
-| Context Recall | 54,17% | 100,00% | 87,50% | 95,83% | 100,00% | 91,67% | 91,67% | 100,00% | 100,00% |
-| Faithfulness | 88,89% | 88,75% | 87,50% | 80,09% | 79,55% | 84,03% | 73,61% | 85,42% | 89,38% |
-| Answer Relevancy | 33,57% | 45,73% | 44,29% | 43,38% | 39,34% | 39,78% | 42,18% | 46,85% | 42,48% |
+| Chỉ số | 0001 | 0002 | 0003 | 0004 | 0005 | 0006 | 0007 | 0008 | 0009 | 0010 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:| ---: |
+| Page Hit | 9/12 | 12/12 | 12/12 | 12/12 | 12/12 | 12/12 | 12/12 | 12/12 | 12/12 | 12/12 |
+| Trả lời câu có đáp án | 6/12 | 11/12 | 12/12 | 12/12 | 11/12 | 12/12 | 12/12 | 12/12 | 12/12 | 12/12 |
+| Đúng nội dung | 5/12 | 10/12 | 10/12 | 12/12 | 11/12 | 12/12 | 12/12 | 12/12 | 11/12 | 12/12 |
+| Đúng trích dẫn | 4/12 | 10/12 | 12/12 | 12/12 | 11/12 | 12/12 | 12/12 | 11/12 | 12/12 | 12/12 |
+| Đúng cả nội dung và trích dẫn | 4/12 | 9/12 | 10/12 | 12/12 | 11/12 | 12/12 | 12/12 | 11/12 | 11/12 | 12/12 |
+| Từ chối sai | 6/12 | 1/12 | 0/12 | 0/12 | 1/12 | 0/12 | 0/12 | 0/12 | 0/12 | 0/12 |
+| Từ chối đạt Judge | 1/3 | 1/3 | 1/3 | 1/3 | 2/3 | 3/3 | 2/3 | 3/3 | 3/3 | 3/3 |
+| Đạt đủ ý theo Judge | 6/15 | 11/15 | 11/15 | 13/15 | 13/15 | 15/15 | 14/15 | 15/15 | 14/15 | 15/15 |
+| Lỗi Judge | 0/15 | 0/15 | 0/15 | 0/15 | 0/15 | 0/15 | 0/15 | 0/15 | 0/15 | 0/15 |
+| Context Precision | 55,02% | 59,67% | 64,77% | 61,52% | 62,59% | 60,68% | 58,03% | 61,56% | 54,13% | 61,95% |
+| Context Recall | 54,17% | 100,00% | 87,50% | 95,83% | 100,00% | 91,67% | 91,67% | 100,00% | 100,00% | 91,67% |
+| Faithfulness | 88,89% | 88,75% | 87,50% | 80,09% | 79,55% | 84,03% | 73,61% | 85,42% | 89,38% | 82,64% |
+| Answer Relevancy | 33,57% | 45,73% | 44,29% | 43,38% | 39,34% | 39,78% | 42,18% | 46,85% | 42,48% | 46,05% |
 
 Faithfulness và Answer Relevancy lần lượt chấm 6, 11, 12, 12, 11, 12, 12, 12 và 12 câu. Context Precision và Context Recall đều chấm 12 câu ở mỗi lượt.

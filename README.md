@@ -177,7 +177,10 @@ python -m venv eval/.venv
 .\eval\.venv\Scripts\python.exe eval/run_benchmark.py ragas eval/results/RUN_ID --judge-model gpt-4o-mini
 ```
 
-Lệnh đọc capture của từng lượt và gửi câu hỏi, câu trả lời cùng context tới OpenAI để chấm, có thể phát sinh chi phí. Chỉ dùng tài liệu được phép gửi cho nhà cung cấp. `ragas_samples.jsonl` lưu điểm và trạng thái từng metric theo câu. `ragas_report.json` tổng hợp Faithfulness, Answer Relevancy, Context Precision và Context Recall. Hai chỉ số Context dùng `reference_answer` có trong bộ câu hỏi chuẩn.
+Lệnh đọc capture của từng lượt và gửi câu hỏi, câu trả lời cùng context tới OpenAI để chấm, có thể phát sinh chi phí. Chỉ dùng tài liệu được phép gửi cho nhà cung cấp. `ragas_samples.jsonl` lưu điểm và trạng thái từng metric theo câu. `ragas_report.json` tổng hợp Faithfulness, Answer Relevancy mặc định, Answer Relevancy tiếng Việt, Context Precision và Context Recall. Hai chỉ số Context dùng `reference_answer` có trong bộ câu hỏi chuẩn.
+
+Lệnh `ragas` chấm song song `answerRelevancy` và `answerRelevancyVi` khi có câu trả lời hợp lệ. Bản tiếng Việt thêm yêu cầu sinh câu hỏi bằng tiếng Việt, dùng cùng embedding và phát sinh thêm chi phí API. Mỗi bản mặc định sinh ba câu hỏi. Xem `relevancyConfig` trong `ragas_report.json` và `questions` (câu hỏi, noncommittal, cosine), `unique`, `allNoncommittal` trong `ragas_samples.jsonl`. Dùng điểm mặc định khi so với các lượt cũ. Chạy trên thư mục mới hoặc bản sao để giữ báo cáo gốc.
+
 
 Kiểm tra `scored`, `skipped` và `errors` trước khi so điểm trung bình. Runner bỏ qua câu không có câu trả lời hoặc có context rỗng. Capture bị thiếu hoặc không khớp sẽ được ghi là lỗi. Điểm Ragas nên được đọc cùng điểm đủ ý tự động và tỷ lệ trích dẫn khớp. Dùng bộ smoke năm câu để phát hiện lỗi nhanh.
 

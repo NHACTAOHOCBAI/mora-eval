@@ -38,6 +38,26 @@ class MeasurementTest(unittest.TestCase):
         self.row.update(answerFound=True, outcome="answered")
         self.assertIsNone(self.analyze([], None, steps))
 
+    def test_clarification_and_reranking(self):
+        self.row["outcome"] = "clarification"
+        self.assertEqual(self.analyze([], steps=[dict(name="retrieval", reason="subject_clarification")]), "routing")
+        self.assertEqual(self.row["failureReason"], "subject_clarification")
+        rates = b.rates([self.row, dict(self.row, outcome="answered", answerFound=True, answer="ok"),
+                         dict(self.row, httpStatus=500)])
+        self.assertEqual(rates["answerRate"], 1/3)
+        self.assertEqual(rates["unnecessaryClarificationRate"], 1/3)
+        self.assertEqual(rates["falseRefusalRate"], 0)
+        self.assertEqual(rates["answerUnknownCases"], 1)
+        self.row.update(answerFound=True, outcome="answered", answer="wrong")
+        hit = dict(chunkId="x", rank=1, documentId=2, pageNumber=2)
+        steps = [dict(name="rrf_merge", chunks=[hit], taskIndex=1),
+                 dict(name="rerank", chunks=[dict(hit, rank=7)], limit=5, taskIndex=1),
+                 dict(name="evaluator", outcome="accepted")]
+        self.assertEqual(self.analyze([(1, 1)], steps=steps), "reranking")
+        self.assertTrue(self.row["qcAccepted"])
+        steps[1]["taskIndex"] = 2
+        self.assertEqual(self.analyze([(1, 1)], steps=steps), "retrieval")
+
     def test_numerical_and_completeness_failures(self):
         step = {"name": "numerical_validation", "outcome": "rejected"}
         self.assertEqual(self.analyze([], "qc_rejected", [step]), "numerical_validation")

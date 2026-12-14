@@ -152,7 +152,11 @@ $runDir = & $python eval/run_benchmark.py copy-run eval/results/27862c33e7234597
 ```
 
 - `copy-run` giữ điểm Judge cũ, sao chép capture và lưu `sourceRunId`. Với lượt cũ, chỉ lấy mapping tài liệu từ prepared.json khi Space và hash corpus khớp. Điểm RAGAS cần chấm lại.
-- Trong `quality`, `byCategory` và `bySelectedDocument`, các tỷ lệ chỉ xét câu có đáp án. `pageHitRate` yêu cầu ít nhất một cặp tài liệu và trang đúng cho từng nhóm bằng chứng. `answerRate` và `falseRefusalRate` đo tỷ lệ trả lời và từ chối sai. Loại ca chưa xác định khỏi mẫu số tương ứng, xem `pageHitUnknownCases` và `answerUnknownCases`. Mẫu số bằng 0 cho kết quả null.
+- Trong `quality`, `byCategory` và `bySelectedDocument`, `pageHitRate` yêu cầu ít nhất một cặp tài liệu và trang đúng cho từng nhóm bằng chứng, loại ca chưa đo được trang. Từ P2.6, `answerRate`, `falseRefusalRate` và `unnecessaryClarificationRate` chia cho toàn bộ câu có đáp án, gồm cả ca chưa xác định. Câu có đáp án nhưng hệ thống hỏi lại được đếm là làm rõ không cần thiết theo nhãn benchmark. Mẫu số bằng 0 cho kết quả null.
+- Xem `failureAnalysis.pipelineByStage` cho các lỗi phân loại được và `incorrectAnswersAfterQc` cho ca QC chấp nhận nhưng Judge bác. `ragas_report.json` ghi `eligible` là số câu có đáp án và `coverage` là tỷ lệ chấm được trên mẫu số đó cho từng metric.
 - `failureAnalysis` nhóm các lần từ chối sai theo lý do finalize và bước thất bại. Đúng trang vẫn có thể sai đoạn. Xem lỗi thực thi, trace và `judgeErrors` riêng.
 - Judge thử lại một lần khi đầu ra sai định dạng. Xem `judge.validationErrors` trong samples.jsonl. Nếu vẫn lỗi, `requiredPointsPass` là null.
 - RAGAS chấm Context Precision và Recall khi có tham chiếu và context, kể cả khi Mora từ chối. Answer Relevancy cần câu trả lời, Faithfulness cần thêm context. Bỏ qua ca được thiết kế để thiếu căn cứ. Capture lỗi chỉ ảnh hưởng metric cần context. Một ca có lỗi được tính vào errors, nếu không có lỗi và có ít nhất một điểm thì tính vào scored, còn lại vào skipped.
+
+Lệnh `ragas` chấm song song `answerRelevancy` và `answerRelevancyVi` khi có câu trả lời hợp lệ. Bản tiếng Việt thêm yêu cầu sinh câu hỏi bằng tiếng Việt, dùng cùng embedding và phát sinh thêm chi phí API. Mỗi bản mặc định sinh ba câu hỏi. Xem `relevancyConfig` trong `ragas_report.json` và `questions` (câu hỏi, noncommittal, cosine), `unique`, `allNoncommittal` trong `ragas_samples.jsonl`. Dùng điểm mặc định khi so với các lượt cũ. Chạy trên thư mục mới hoặc bản sao để giữ báo cáo gốc.
+
