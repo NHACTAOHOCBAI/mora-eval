@@ -1,6 +1,28 @@
 # Checklist khắc phục benchmark và pipeline RAG
 
-**P2.6 đã triển khai, chờ kiểm tra lại độ ổn định trên dev.** [0013](results/0013/report.json) và [0014](results/0014/report.json) đạt 15/15. [0015](results/0015/report.json) chỉ đạt 12/15. Chưa chốt cấu hình cho 45 câu test.
+**15/12/2026 — Đã hoàn tất lượt test độc lập 0018.** [Judge](results/0018/report.json) ghi nhận 34/45 ca đạt. [RAGAS](results/0018/ragas_report.json) chấm đủ 37 ca có đáp án cho hai chỉ số truy xuất và 36 ca cho các chỉ số cần phản hồi. **Tiếp theo là xác minh 11 ca chưa đạt**, ưu tiên lỗi chấm phép tính và sáu ca thiếu bằng chứng. Giữ nguyên 0018, chưa chạy 0019. [Xem kế hoạch P3](#p3).
+
+## Mốc dev sau P2.6
+
+| Chỉ số | [0016](results/0016/report.json) | [0017](results/0017/report.json) |
+|---|---:|---:|
+| Judge | 15/15 | 15/15 |
+| Đúng cả nội dung và trích dẫn | 12/12 | 12/12 |
+| Từ chối đạt Judge | 3/3 | 3/3 |
+| Page Hit / Answer Rate | 100% / 100% | 100% / 100% |
+| Hỏi lại không cần thiết | 0/12 | 0/12 |
+| Trace khớp | 15/15 | 15/15 |
+| Mẫu được chấm cho mỗi metric RAGAS | 12/12 | 12/12 |
+| Faithfulness | 82,64% | 84,17% |
+| Answer Relevancy | 50,54% | 46,17% |
+| Answer Relevancy Vi | 65,71% | 66,50% |
+| Context Precision | 87,77% | 91,19% |
+| Context Recall | 100% | 100% |
+| P50 / P95 (giây) | 9,593 / 13,906 | 8,953 / 12,797 |
+
+[RAGAS 0016](results/0016/ragas_report.json) và [RAGAS 0017](results/0017/ragas_report.json) cùng đo trên 15 câu dev lặp lại. Faithfulness cả hai lượt dưới mốc theo dõi 85%. Đối chiếu riêng hai phiên bản Answer Relevancy. Dùng 0017 làm mốc dev gần nhất khi so với test.
+
+## Kiểm tra độ ổn định trước P2.6
 
 | Chỉ số | 0013 | 0014 | 0015 |
 |---|---:|---:|---:|
@@ -15,8 +37,6 @@
 | P50 / P95 (giây) | 7,750 / 11,109 | 8,657 / 11,750 | 7,656 / 19,625 |
 
 0015 có hai câu yêu cầu làm rõ trước truy xuất. Báo cáo gốc loại chúng khỏi mẫu số Answer Rate. Bảng trên tính lại từ samples.jsonl. RAGAS bỏ qua hai câu này ở cả 5 metric. Trên 10 câu chấm chung, trung bình ± độ lệch chuẩn mẫu qua ba lượt là Faithfulness 82,22 ± 7,56%, Answer Relevancy 51,16 ± 1,67%, bản tiếng Việt 70,26 ± 1,82%, Context Precision 84,43 ± 2,58% và Context Recall 100 ± 0%.
-
-Làm theo thứ tự dưới đây. Sau mỗi nhóm thay đổi, chạy lại cùng 15 câu dev theo [hướng dẫn benchmark](BENCHMARK_GUIDE.md), giữ nguyên corpus và các model. Ghi lại mã lần chạy và những case đổi kết quả. Chỉ đánh dấu hoàn tất khi đã kiểm tra trace và báo cáo.
 
 ## P0 — Xử lý trước
 
@@ -207,9 +227,8 @@ Cả ba trace của 0004 đều kết thúc với `insufficient_context`. Mora t
 
 ### P2.3 — Kiểm tra độ ổn định toàn pipeline
 
-- [ ] Chạy hai lượt dev liên tiếp cùng cấu hình. Mỗi lượt cần đạt 15/15 theo Judge, 12/12 đúng nội dung và trích dẫn, 3/3 từ chối đủ ý, 15/15 trace và không có lỗi chấm. Ghi lại các câu đổi kết quả và số lần thử lại.
-
-Sau khi cố định cấu hình, đánh giá 45 câu test độc lập. Không dùng tập test để tinh chỉnh.
+- [x] [0016](results/0016/samples.jsonl) và [0017](results/0017/samples.jsonl) đạt hai lượt liên tiếp cùng cấu hình ghi nhận. Không đổi kết quả đạt/trượt hoặc trang trích dẫn giữa hai lượt. Mỗi câu sinh một lần. Không có lỗi thực thi, Judge, RAGAS hay trace.
+- [x] Chuyển sang đánh giá độc lập. Giữ tập test ngoài quá trình tinh chỉnh.
 
 ### P2.4 — Kiểm tra Context Precision
 
@@ -243,16 +262,79 @@ Sau khi cố định cấu hình, đánh giá 45 câu test độc lập. Không 
 - [x] P2.6.2. Giữ tối đa một đoạn TEXT đầu RRF nếu cả hai nhánh xếp trong top k, ít nhất một nhánh xếp đầu, không có bảng được bảo vệ và vị trí cuối là TEXT. Mô phỏng trên trace 0013–0015 đưa trang 19 trở lại cho os-interrupt-01 ở 0015. Hai lượt dev-diagram-lost-data đổi đoạn phụ nhưng giữ nguồn trang 5. Chưa đo phản hồi mới.
 - [x] P2.6.3. Hướng dẫn QC bác câu trả lời chuyển chủ đề khi thiếu bằng chứng chính. Khi thử lại, yêu cầu báo thiếu căn cứ nếu vẫn không trả lời được.
 - [x] P2.6.4. Dùng toàn bộ câu có đáp án làm mẫu số, tách clarification, ghi tỷ lệ chấm theo metric, phân loại routing và reranking, ghi ca QC chấp nhận nhưng Judge đánh trượt. Kiểm tra offline 0015 cho kết quả 10/12 trả lời, 2/12 làm rõ, một lỗi reranking. Giữ nguyên báo cáo gốc. 118 test AI và 29 test benchmark đạt.
-- [ ] Khởi động lại AI với capture theo [hướng dẫn](BENCHMARK_GUIDE.md). Chạy 0016, kiểm tra dev-calc-cloth (5,3 m), dev-io-timing (trang 25 và 27), os-interrupt-01 (trang 19), sơ đồ mất gói (trang 5), đủ 12/12 mẫu cho mỗi metric và ba ca thiếu bằng chứng. Nếu đạt, lặp lại cùng cấu hình để chốt P2.3.
+- [x] Cả 0016 và 0017 đều trả lời đúng ba ca từng lỗi ở 0015. dev-calc-cloth tính 5,3 m từ trang 8, dev-io-timing dẫn trang 25 và 27, os-interrupt-01 dẫn trang 19. Hai lượt đều dẫn đúng trang 5 ở dev-diagram-lost-data.
+- [x] Ba ca hồi quy đi đúng luồng ngay từ đầu. Chưa quan sát cơ chế dự phòng kích hoạt trên chính ba ca này. 0017 có quyết định rrf_consensus ở hai câu sơ đồ, cả hai đạt Judge.
 
-Lệnh run xóa lịch sử trong Space benchmark riêng. Cả hai lệnh có chi phí API. Dùng mã thực tế nếu khác 0016.
+<a id="p3"></a>
+## P3 — Đánh giá độc lập trên 45 câu test
 
-```powershell
-python eval/run_benchmark.py run --dataset eval/datasets/golden_defense_v1.jsonl --split dev
-.\eval\.venv\Scripts\python.exe eval/run_benchmark.py ragas eval/results/0016
-```
+### P3.1 — Lưu kết quả ban đầu
 
-## Kết quả trên tập dev
+- [x] [0018](results/0018/report.json) chạy golden_defense_v1.jsonl với split test, cùng hash dataset và corpus với 0017. Có 45/45 trace, không lỗi thực thi hoặc Judge. P50 đạt 8,406 giây, P95 đạt 31,359 giây.
+- [x] Đối chiếu [kết quả từng câu](results/0018/samples.jsonl). Các số dưới đây thuộc báo cáo runner và Judge. Điểm RAGAS sẽ được bổ sung riêng.
+
+| Chỉ số | Kết quả 0018 |
+|---|---:|
+| Đạt đủ ý theo Judge | 34/45 (75,56%) |
+| Page Hit | 36/37 (97,30%) |
+| Có trả lời | 36/37 (97,30%) |
+| Nội dung đúng | 32/37 (86,49%) |
+| Trích dẫn đúng | 34/37 (91,89%) |
+| Đúng cả nội dung và trích dẫn | 32/37 (86,49%) |
+| Từ chối sai / hỏi lại không cần thiết | 1/37 / 0/37 |
+| Đạt Judge ở nhóm thiếu bằng chứng | 2/8 (25%) |
+
+- [x] Kiểm tra [báo cáo RAGAS](results/0018/ragas_report.json) và [điểm từng câu](results/0018/ragas_samples.jsonl). Có 37/45 ca được chấm ít nhất một chỉ số. Tám ca thiếu bằng chứng được bỏ qua theo thiết kế. Riêng `test-gbn-vs-sr` bị từ chối nên chỉ chấm được hai chỉ số truy xuất.
+
+| Chỉ số | Dev 0017 | Test 0018 | Chấm / đủ điều kiện | Độ phủ | Bỏ qua / 45 | Lỗi |
+|---|---:|---:|---:|---:|---:|---:|
+| Faithfulness | 84,17% | 88,41% | 36/37 | 97,30% | 9 | 0 |
+| Answer Relevancy | 46,17% | 36,35% | 36/37 | 97,30% | 9 | 0 |
+| Answer Relevancy Vi | 66,50% | 61,47% | 36/37 | 97,30% | 9 | 0 |
+| Context Precision | 91,19% | 80,86% | 37/37 | 100,00% | 8 | 0 |
+| Context Recall | 100,00% | 89,64% | 37/37 | 100,00% | 8 | 0 |
+
+**Kết quả Judge theo nhóm.** Hội thoại nối tiếp và sơ đồ cùng đạt 5/5. Tra cứu trực tiếp và đọc bảng cùng đạt 7/8. Tính toán đạt 3/4, tổng hợp và so sánh đạt 5/7, thiếu bằng chứng đạt 2/8. Hai tập khác nhau về số lượng và phân bố câu hỏi. Chênh lệch với dev chưa đủ để kết luận về nguyên nhân hay mức độ khái quát hóa.
+
+### P3.2 — Rà soát 11 ca chưa đạt trước khi sửa pipeline
+
+- [x] Đối chiếu sơ bộ [phản hồi, phán quyết và trích dẫn](results/0018/samples.jsonl) với [trace](results/0018/captures/). Bảng sau phân biệt hành vi quan sát được với nội dung cần xác minh.
+- [ ] Ưu tiên xác nhận thủ công phép tính và cách hiểu câu hỏi số lượng. Khi rà soát, ghi riêng kết luận, nguồn, lý do và người xác nhận. Giữ điểm Judge gốc 34/45 trong báo cáo tự động.
+
+| Ca | Quan sát ở 0018 | Việc cần xác minh |
+|---|---|---|
+| `test-packing-area` | Judge bác kết quả trùng đáp án 35 × 31 = 1.085 cm². | Kiểm tra cách chấm dấu phân cách hàng nghìn và đơn vị với trang 27. |
+| `test-cut-pocket` | Trả lời 9 chi tiết. Dòng túi sau ở trang 14 ghi số lượng 2. | Phân biệt tổng số dòng với số lượng của một dòng. Rà lại cách diễn đạt câu hỏi. |
+| `test-missing-rdt-timeout` | Từ chối chung chung. | Kiểm tra phản hồi có nêu thiếu giá trị timeout cố định theo mili giây. |
+| `test-scope-rdt` | Từ chối chung chung. | Xác minh giới hạn của tài liệu đã chọn về ACK tích lũy. |
+| `test-missing-tech-machine-id` | QC bác hai lần rồi trả thông báo chung. | Phân biệt mã thiết bị, số thứ tự và số sê-ri. |
+| `test-missing-cross-retail` | Từ chối chung chung. | Kiểm tra phản hồi có chỉ rõ tỷ giá còn thiếu trong phạm vi ba tài liệu. |
+| `test-missing-plus-size` | Nêu thiếu cỡ 3XL, dẫn cỡ 2XL và trả trạng thái answered. | Đối chiếu trạng thái, trích dẫn và quy tắc từ chối. |
+| `test-missing-gbn-header` | Nêu không xác định được số bit nhưng trả trạng thái answered. | Phân biệt kích thước cửa sổ với số bit thực tế. |
+| `test-storage-criteria` | Thiếu trang 21, dẫn trang 23 và bỏ sót tốc độ, chi phí. | Tìm bước đầu tiên mất trang 21 và lý do QC chấp nhận. |
+| `test-gbn-vs-sr` | Có nguồn cả hai giao thức, QC bác hai lần vì thiếu vế Selective Repeat. | Kiểm tra bước tổng hợp và phản hồi khi thử lại. |
+| `test-packing-procedure` | Có trang 27 trong context nhưng dẫn trang 26, 8, 18. | Đối chiếu bước 7 với yêu cầu về túi zip, phân biệt thiếu ý với yêu cầu vượt phạm vi câu hỏi. |
+
+### P3.3 — Ưu tiên xử lý thiếu bằng chứng
+
+- [ ] Tạo ca dev mới cho hai nhóm hành vi. Bốn ca từ chối cần nêu cụ thể dữ kiện thiếu. Hai ca nhận ra giới hạn nhưng vẫn trả lời cần kiểm tra tính nhất quán giữa nội dung, answerFound, trạng thái và trích dẫn.
+- [ ] Kiểm tra cả trường hợp có đủ bằng chứng để tránh tăng từ chối sai. Báo riêng tỷ lệ từ chối đúng trạng thái và tỷ lệ đạt đủ ý.
+
+### P3.4 — Truy xuất, đọc bảng và tổng hợp
+
+- [ ] Tái hiện trên dev trường hợp mất trang, nhầm tổng số dòng với số lượng và bỏ sót một vế trong câu hỏi nhiều nguồn. Kiểm tra bằng chứng cuối, câu trả lời và trích dẫn cho từng vế trước khi đổi retrieval hoặc QC.
+
+### P3.5 — Độ trễ và số lần thử lại
+
+- [x] P50 từ 8,953 giây ở 0017 xuống 8,406 giây ở 0018. P95 từ 12,797 lên 31,359 giây. Ba trong bốn ca chậm nhất sinh hai lần.
+- [ ] Phân rã thời gian truy xuất, sinh và QC ở test-gbn-vs-sr, test-missing-tech-machine-id, test-buffer-two-domains và test-storage-criteria. Dùng ca chỉ sinh một lần để kiểm tra các nguyên nhân khác ngoài retry.
+
+## P4 — Báo cáo thực nghiệm chương 4
+
+- [ ] Dùng 0018 làm mốc test độc lập đầu tiên. Trình bày cấu hình, mẫu số, điểm tự động, kết quả rà soát riêng và giới hạn của 45 ca trên ba PDF.
+- [ ] Không dùng 0018 để tinh chỉnh. Tách kết quả sau cải tiến khỏi mốc ban đầu. Nếu cần đánh giá độc lập phiên bản mới, dùng tập chưa tham gia quá trình phát triển.
+
+## Lịch sử dev 0001–0010
 
 | Chỉ số | 0001 | 0002 | 0003 | 0004 | 0005 | 0006 | 0007 | 0008 | 0009 | 0010 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:| ---: |
@@ -270,4 +352,4 @@ python eval/run_benchmark.py run --dataset eval/datasets/golden_defense_v1.jsonl
 | Faithfulness | 88,89% | 88,75% | 87,50% | 80,09% | 79,55% | 84,03% | 73,61% | 85,42% | 89,38% | 82,64% |
 | Answer Relevancy | 33,57% | 45,73% | 44,29% | 43,38% | 39,34% | 39,78% | 42,18% | 46,85% | 42,48% | 46,05% |
 
-Faithfulness và Answer Relevancy lần lượt chấm 6, 11, 12, 12, 11, 12, 12, 12 và 12 câu. Context Precision và Context Recall đều chấm 12 câu ở mỗi lượt.
+Faithfulness và Answer Relevancy lần lượt chấm 6, 11, 12, 12, 11, 12, 12, 12, 12 và 12 câu. Context Precision và Context Recall đều chấm 12 câu ở mỗi lượt.
