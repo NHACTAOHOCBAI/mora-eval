@@ -1,6 +1,6 @@
 # Checklist khắc phục benchmark và pipeline RAG
 
-**15/12/2026 — Đã hoàn tất lượt test độc lập 0018.** [Judge](results/0018/report.json) ghi nhận 34/45 ca đạt. [RAGAS](results/0018/ragas_report.json) chấm đủ 37 ca có đáp án cho hai chỉ số truy xuất và 36 ca cho các chỉ số cần phản hồi. **Tiếp theo là xác minh 11 ca chưa đạt**, ưu tiên lỗi chấm phép tính và sáu ca thiếu bằng chứng. Giữ nguyên 0018, chưa chạy 0019. [Xem kế hoạch P3](#p3).
+**Đã rà soát 11 ca chưa đạt của lượt test độc lập 0018.** Judge ghi nhận 34/45 ca đạt. Rà soát xác nhận một lỗi chấm phép tính. P3.3 ưu tiên cải thiện cách phản hồi khi thiếu bằng chứng và kiểm tra bằng ca dev mới. [Báo cáo 0018](results/0018/report.json) · [Kế hoạch P3](#p3)
 
 ## Mốc dev sau P2.6
 
@@ -299,28 +299,43 @@ Cả ba trace của 0004 đều kết thúc với `insufficient_context`. Mora t
 ### P3.2 — Rà soát 11 ca chưa đạt trước khi sửa pipeline
 
 - [x] Đối chiếu sơ bộ [phản hồi, phán quyết và trích dẫn](results/0018/samples.jsonl) với [trace](results/0018/captures/). Bảng sau phân biệt hành vi quan sát được với nội dung cần xác minh.
-- [ ] Ưu tiên xác nhận thủ công phép tính và cách hiểu câu hỏi số lượng. Khi rà soát, ghi riêng kết luận, nguồn, lý do và người xác nhận. Giữ điểm Judge gốc 34/45 trong báo cáo tự động.
+- [x] Codex rà soát 11 ca từ câu hỏi, phản hồi, tiêu chí chấm, trích dẫn và trace lưu trong 0018. Cột cuối ghi kết luận và mức độ chắc chắn theo bằng chứng hiện có.
+- [x] Xác nhận bằng phép nhân và trích dẫn trang 27 rằng 35 × 31 = 1.085 cm². Nếu chỉ hiệu chỉnh ca này thì kết quả là 35/45 (77,78%). Điểm tự động của lượt 0018 là 34/45 (75,56%).
 
-| Ca | Quan sát ở 0018 | Việc cần xác minh |
+| Ca | Quan sát ở 0018 | Kết luận rà soát |
 |---|---|---|
-| `test-packing-area` | Judge bác kết quả trùng đáp án 35 × 31 = 1.085 cm². | Kiểm tra cách chấm dấu phân cách hàng nghìn và đơn vị với trang 27. |
-| `test-cut-pocket` | Trả lời 9 chi tiết. Dòng túi sau ở trang 14 ghi số lượng 2. | Phân biệt tổng số dòng với số lượng của một dòng. Rà lại cách diễn đạt câu hỏi. |
-| `test-missing-rdt-timeout` | Từ chối chung chung. | Kiểm tra phản hồi có nêu thiếu giá trị timeout cố định theo mili giây. |
-| `test-scope-rdt` | Từ chối chung chung. | Xác minh giới hạn của tài liệu đã chọn về ACK tích lũy. |
-| `test-missing-tech-machine-id` | QC bác hai lần rồi trả thông báo chung. | Phân biệt mã thiết bị, số thứ tự và số sê-ri. |
-| `test-missing-cross-retail` | Từ chối chung chung. | Kiểm tra phản hồi có chỉ rõ tỷ giá còn thiếu trong phạm vi ba tài liệu. |
-| `test-missing-plus-size` | Nêu thiếu cỡ 3XL, dẫn cỡ 2XL và trả trạng thái answered. | Đối chiếu trạng thái, trích dẫn và quy tắc từ chối. |
-| `test-missing-gbn-header` | Nêu không xác định được số bit nhưng trả trạng thái answered. | Phân biệt kích thước cửa sổ với số bit thực tế. |
-| `test-storage-criteria` | Thiếu trang 21, dẫn trang 23 và bỏ sót tốc độ, chi phí. | Tìm bước đầu tiên mất trang 21 và lý do QC chấp nhận. |
-| `test-gbn-vs-sr` | Có nguồn cả hai giao thức, QC bác hai lần vì thiếu vế Selective Repeat. | Kiểm tra bước tổng hợp và phản hồi khi thử lại. |
-| `test-packing-procedure` | Có trang 27 trong context nhưng dẫn trang 26, 8, 18. | Đối chiếu bước 7 với yêu cầu về túi zip, phân biệt thiếu ý với yêu cầu vượt phạm vi câu hỏi. |
+| `test-packing-area` | Judge bác kết quả trùng đáp án 35 × 31 = 1.085 cm². | Lỗi Judge đã xác nhận. Chưa rõ vì sao Judge bác giá trị chính nó nêu. |
+| `test-cut-pocket` | Trả lời 9 chi tiết. Dòng túi sau ở trang 14 ghi số lượng 2. | Phản hồi lệch ý định theo nhãn. Cụm “bảng liệt kê mấy chi tiết” có thể được hiểu là hỏi tổng số dòng. |
+| `test-missing-rdt-timeout` | Từ chối chung chung. | Thiếu giải thích rằng dữ kiện cần tìm là giá trị timeout cố định tính theo mili giây. |
+| `test-scope-rdt` | Từ chối chung chung. | Thiếu giải thích về giới hạn của tài liệu đã chọn đối với ACK tích lũy của Go-Back-N. |
+| `test-missing-tech-machine-id` | QC bác hai lần rồi trả thông báo chung. | Phản hồi cuối bỏ mất phân biệt giữa mã loại VS5C và số sê-ri của máy cụ thể. |
+| `test-missing-cross-retail` | Từ chối chung chung. | Phản hồi chưa chỉ rõ dữ kiện thiếu là tỷ giá dùng cho đơn hàng PEACH1602. |
+| `test-missing-plus-size` | Nêu thiếu cỡ 3XL, dẫn cỡ 2XL và trả trạng thái answered. | Nhận diện đúng dữ kiện thiếu. Trạng thái lệch quy ước và số đo 2XL nằm ngoài yêu cầu. |
+| `test-missing-gbn-header` | Nêu không xác định được số bit nhưng trả trạng thái answered. | Nhận diện đúng dữ kiện thiếu. Trạng thái lệch quy ước, phản hồi không suy số bit từ N=4. |
+| `test-storage-criteria` | Thiếu trang 21, dẫn trang 23 và bỏ sót tốc độ, chi phí. | Trang 21 tụt từ hạng 2 sau RRF xuống hạng 8 sau rerank và bị loại khỏi context cuối. QC chấp nhận lần sinh thứ hai. |
+| `test-gbn-vs-sr` | Có nguồn cả hai giao thức, QC bác hai lần vì thiếu vế Selective Repeat. | Mất vế so sánh ở bước tổng hợp. QC phát hiện cả hai lần và kết thúc bằng từ chối. |
+| `test-packing-procedure` | Có trang 27 trong context nhưng dẫn trang 26, 8, 18. | Các đoạn trang 27 được đưa vào context không có dòng bước 7. Page Hit chỉ xác nhận đúng trang. Judge còn yêu cầu gài miệng túi dù câu hỏi chỉ hỏi loại túi. |
 
 ### P3.3 — Ưu tiên xử lý thiếu bằng chứng
 
-- [ ] Tạo ca dev mới cho hai nhóm hành vi. Bốn ca từ chối cần nêu cụ thể dữ kiện thiếu. Hai ca nhận ra giới hạn nhưng vẫn trả lời cần kiểm tra tính nhất quán giữa nội dung, answerFound, trạng thái và trích dẫn.
-- [ ] Kiểm tra cả trường hợp có đủ bằng chứng để tránh tăng từ chối sai. Báo riêng tỷ lệ từ chối đúng trạng thái và tỷ lệ đạt đủ ý.
+- [x] Cập nhật hướng dẫn sinh phản hồi để phân biệt dữ kiện liên quan với bằng chứng trả lời đúng đối tượng hoặc thuộc tính được hỏi. Giữ phản hồi một phần khi nguồn trả lời được ít nhất một vế. Luồng thiếu căn cứ xóa trích dẫn và đặt answerFound=false.
+- [x] Dùng cùng bộ tạo thông báo khi thiếu context hoặc QC bác. Khi thiếu chi tiết có cấu trúc, lấy tên thuộc tính từ câu hỏi nếu nhận dạng được. Bổ sung ca kiểm thử mới về timeout, số sê-ri và tỷ giá. 119 test AI đạt. Hiệu quả trên model thật đang chờ đánh giá dev.
+
+- [x] Tạo [bộ dev bổ sung](datasets/golden_missing_evidence_dev_v1.jsonl) gồm ba cặp câu hỏi về RDT, kích thước và I/O. Mỗi cặp có một câu được tài liệu hỗ trợ và một câu yêu cầu dữ kiện cụ thể còn thiếu. Runner validate đã kiểm tra cấu trúc, 3 PDF và 6 ca.
+- [x] Chạy model thật trên bộ dev bổ sung. 0019 đạt 3/6 theo Judge, có 6/6 trace và 0 lỗi Judge. Cả 3 ca đủ bằng chứng trả lời và dẫn nguồn đúng. Cả 3 ca thiếu dữ kiện có answerFound=false, trạng thái insufficient_evidence và trích dẫn rỗng, nhưng 0/3 đạt yêu cầu về nội dung từ chối. [Báo cáo 0019](results/0019/report.json) · [Điểm từng ca](results/0019/samples.jsonl)
+- [x] Bổ sung nhận diện dữ kiện thiếu từ câu hỏi. Giữ mã giao thức và đơn vị thời gian cho bộ định thời, cỡ và mã hàng cho số đo, đơn vị thời gian cho độ trễ. Kiểm thử hồi quy ba câu 0019 và một câu số đo mới. 120/120 test AI đạt.
+- [x] 0020 đạt 5/6 theo Judge, tăng từ 3/6 ở 0019. Ba câu đủ bằng chứng tiếp tục đúng nội dung và trích dẫn. Ba câu thiếu dữ kiện đều trả đúng trạng thái, trong đó RDT và I/O đạt phần giải thích. Có 6/6 trace và không có lỗi Judge. [Báo cáo 0020](results/0020/report.json)
+- [x] Rà soát p33-size-missing từ [mẫu 0020](results/0020/samples.jsonl) và bảng trang 5 trong [capture](results/0020/captures/). Bảng chỉ có S, M, L, XL và 2XL. Phản hồi nêu đúng chiều dài áo yếm trước cỡ 5XL của PEACH1602 và không đưa số đo suy diễn. Judge trích đúng cụm này, ghi explainsLimit=true và suppliesFact=false nhưng đánh matchesTopic=false. Rà soát thủ công chấp nhận cách diễn đạt thận trọng “chưa tìm thấy” trong phạm vi đã tra cứu. Kết quả là 5/6 tự động và 6/6 khi tính ca đã rà soát.
+- [ ] Ghi ca 5XL làm ví dụ hồi quy cho Judge khi rà lại tiêu chí khớp chủ đề của lời từ chối. Ưu tiên P3.4 cho các lỗi pipeline còn lại, gồm mất trang khi rerank, nhầm giá trị hàng và thiếu một vế tổng hợp.
+
+```powershell
+python eval/run_benchmark.py run --dataset eval/datasets/golden_missing_evidence_dev_v1.jsonl --split dev
+```
 
 ### P3.4 — Truy xuất, đọc bảng và tổng hợp
+
+- [x] Tái hiện lỗi mất trang 21 từ trace lưu trữ. FlashRank chọn bốn đoạn sơ đồ và một đoạn chữ, trong khi hai đoạn chữ đứng đầu RRF cùng xuất hiện trong top k của Dense Search và BM25. Với truy vấn không nhắc đến sơ đồ và context có ít nhất năm đoạn, trong đó ít nhất bốn đoạn là sơ đồ, giữ tối đa hai đoạn chữ có đồng thuận này. Giữ hạng đầu sau rerank, số lượng đoạn và cơ chế bảo vệ bảng.
+- [x] Mô phỏng trên trace 0018. Danh sách trang đổi từ 2, 20, 24, 23, 35 sang 2, 20, 21, 23, 22. 120 test AI đạt. Chưa đo kết quả sinh câu trả lời với thứ tự mới.
 
 - [ ] Tái hiện trên dev trường hợp mất trang, nhầm tổng số dòng với số lượng và bỏ sót một vế trong câu hỏi nhiều nguồn. Kiểm tra bằng chứng cuối, câu trả lời và trích dẫn cho từng vế trước khi đổi retrieval hoặc QC.
 
