@@ -583,6 +583,30 @@ def object_codes(text):
     return set(re.findall(r"\b(?=[\w-]*\d)(?=[\w-]*[^\W\d_])[\w-]+\b", text))
 
 
+def exact_size_refusal(quote, criterion, question, answer):
+    """Verify a literal size-specific measurement in a source-limitation reply."""
+    required = re.fullmatch(
+        r"nêu bảng không có số đo ((?:chiều dài|chiều rộng|chiều cao|dài|rộng|cao|ngang) "
+        r"[\w -]+?) cho cỡ ([\w-]+) và không ngoại suy từ cỡ khác[.]?",
+        criterion,
+    )
+    if not required:
+        return False
+    attribute, size = required.groups()
+    phrase = attribute.removeprefix("chiều ") + " cỡ " + size
+    requested = re.search(r"\b" + re.escape(phrase) + r" của ([\w-]+)\b", question.replace("chiều ", ""))
+    if not requested or not object_codes(requested[1]) or re.search(r"\b(?:và|hoặc|hay)\b", question):
+        return False
+    literal = re.escape(requested[0])
+    if not re.search(r"\b" + literal + r"\b", quote.replace("chiều ", "")):
+        return False
+    return bool(re.fullmatch(
+        r"trong phần (?:tài liệu|slide) đã tra cứu, (?:mình|tôi) chưa tìm thấy thông tin về "
+        + literal + r"[.](?: bạn có thể bổ sung tài liệu có thông tin này để mình kiểm tra[.])?",
+        answer.replace("chiều ", ""),
+    ))
+
+
 def exact_refusal_topic(quote, criterion, question, answer):
     """Resolve literal topic matches only for single-attribute, named-object questions."""
     required = re.search(r"\b(?:thiếu căn cứ về|không cung cấp|không cho biết|thiếu) ([\w -]+)[.]?$",
@@ -634,7 +658,8 @@ def refusal_grade(checks, answer, criterion="", question=""):
     elif not checks["explainsLimit"]:
         reason = "Phản hồi chưa nêu giới hạn của nguồn theo tiêu chí."
     elif not checks["matchesTopic"]:
-        if exact_refusal_topic(normalize(quote), normalize(criterion), normalize(question), normalize(answer)):
+        topic_inputs = tuple(map(normalize, (quote, criterion, question, answer)))
+        if exact_refusal_topic(*topic_inputs) or exact_size_refusal(*topic_inputs):
             return {"pass": True, "reason": f"Khớp nguyên văn dữ kiện và mã đối tượng trong câu hỏi: “{quote}”."}
         reason = "Cụm từ trong phản hồi không khớp dữ kiện cần hỏi."
     else:

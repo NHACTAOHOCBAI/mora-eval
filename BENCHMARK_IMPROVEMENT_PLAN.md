@@ -1,6 +1,55 @@
 # Checklist khắc phục benchmark và pipeline RAG
 
-**Đã rà soát 11 ca chưa đạt của lượt test độc lập 0018.** Judge ghi nhận 34/45 ca đạt. Rà soát xác nhận một lỗi chấm phép tính. P3.3 ưu tiên cải thiện cách phản hồi khi thiếu bằng chứng và kiểm tra bằng ca dev mới. [Báo cáo 0018](results/0018/report.json) · [Kế hoạch P3](#p3)
+**Ưu tiên hiện tại là kiểm tra hồi quy Judge.** Lượt 0032 đạt 10/10 theo Judge trên bộ dev thiếu bằng chứng. Hai lời từ chối về cỡ L và 5XL nêu đúng số đo cần tìm nhưng chưa nhắc mã PEACH1602. Lượt 0029 đạt 5/5 cả nội dung và trích dẫn trên bộ dev P3.4. Lượt 0018 là mốc test độc lập đầu tiên. [0032](results/0032/report.json) · [0029](results/0029/report.json) · [0018](results/0018/report.json)
+
+## Đánh giá pipeline hiện tại
+
+| Hạng mục | Làm tốt | Chưa làm tốt hoặc cần kiểm chứng |
+|---|---|---|
+| Truy xuất | 0018 có trang bằng chứng cho 36/37 câu có đáp án. 0022 và 0024 dẫn đúng trang 21 ở ca phân tầng lưu trữ. | Trang 21 từng bị loại sau reranking. Quy tắc `rrf_text_coverage` mới được xác nhận qua mô phỏng trace. |
+| Đọc bảng | 0024 ghi `verified_value` cho hàng Nắp túi trước, cột Số lượng, giá trị 2. Kiểm thử hồi quy phát hiện giá trị 1 bị lấy nhầm từ hàng gần tên. | Cần kiểm tra thêm câu hỏi nhiều hàng và cách diễn đạt mơ hồ giữa số lượng của một hàng với tổng số dòng. |
+| Tổng hợp và trích dẫn | 0018 có 32/37 câu đạt cả nội dung và trích dẫn. 0024 trả lời đủ hai vế so sánh ACK. | 0018 có ca đủ nguồn nhưng bỏ sót vế Selective Repeat. 0024 dẫn trang 19 trong khi nhãn yêu cầu trang 17. Cần xác minh hai trang có hỗ trợ cùng kết luận hay không. |
+| Thiếu bằng chứng | 0019 và 0020 đều trả đúng trạng thái và để trống trích dẫn ở 3/3 ca. Nội dung từ chối đạt Judge tăng từ 0/3 lên 2/3. Rà soát thủ công chấp nhận ca 5XL còn lại. | 0018 chỉ đạt Judge ở 2/8 ca thiếu căn cứ. Cần kiểm tra thêm lời từ chối cụ thể, trạng thái phản hồi và nguy cơ từ chối sai. |
+| Độ trễ và QC | Trace phân rã được thời gian truy xuất, sinh và QC. 0023 đạt 3/3, mỗi ca sinh một lần. | P95 của 0018 là 31,36 giây. Cả truy xuất nhiều vòng và retry có thể làm chậm phản hồi. Các ca 0023 chưa kích hoạt retry để đo lợi ích của lần sinh thứ hai. |
+| Đánh giá tự động | 0018 đạt 34/45 theo Judge, có 45/45 trace và độ phủ riêng cho mỗi metric RAGAS. | Rà soát phát hiện lỗi chấm phép tính ở 0018 và lỗi khớp chủ đề từ chối ở 0020. Hiệu chỉnh riêng phép tính cho kết quả rà soát 35/45 ở 0018. |
+
+Nguồn đối chiếu gồm [test 0018](results/0018/report.json), [dev 0019](results/0019/report.json), [dev 0020](results/0020/report.json), [dev 0022](results/0022/report.json), [dev 0023](results/0023/report.json) và [dev 0024](results/0024/report.json).
+
+## Thứ tự cải thiện và tiêu chí đạt
+
+### 1. Tổng hợp đủ từng vế và kiểm tra trích dẫn
+
+- [x] Bổ sung hướng dẫn QC và hai ca timeout. Ở 0028, cả hai ca đạt nội dung, ca trả lời một phần cũng đạt trích dẫn. [Kết quả 0028](results/0028/samples.jsonl)
+- [x] Đối chiếu trang 13, 17 và 19 của PDF với trích dẫn 0028. Trang 19 ghi `pkt 2 timeout` và `send pkt2 (but not 3,4,5)`, trực tiếp minh họa phạm vi gửi lại của Selective Repeat. Chấp nhận trang 17 hoặc 19 trong nhóm Selective Repeat và vẫn yêu cầu trang 13 cho Go-Back-N. Áp dụng nhãn mới lên các trích dẫn đã lưu cho kết quả 5/5 trích dẫn. [PDF gốc](../mora-data/doc_table.pdf) · [Mẫu 0028](results/0028/samples.jsonl)
+- [x] Chạy lại P3.4 ở 0029. Judge đạt 5/5 cả nội dung và trích dẫn, 0 lỗi; Page Hit và trace khớp 5/5. Ca timeout đủ hai vế dẫn trang 13, 17 và 19. Ca timeout một phần nêu hành động gửi lại, chỉ rõ tài liệu thiếu giá trị timeout cố định và phân biệt với 8 microgiây truyền gói. [Báo cáo](results/0029/report.json) · [Phản hồi](results/0029/samples.jsonl)
+
+### 2. Xử lý thiếu bằng chứng nhất quán
+
+- [x] Mở rộng bộ dev thiếu bằng chứng từ 6 lên 10 ca. Cặp phạm vi giữ nguyên câu hỏi về cỡ L và dung sai, chỉ đổi tài liệu từ bảng PEACH1602 sang slide mạng. Cặp kích thước đổi cỡ XL thành 5XL. Trang 5 có L = 24 cm, XL = 26 cm và 2XL = 28 cm; ca 5XL phải giữ số đo L và nêu phần thiếu. [Bộ dev](datasets/golden_missing_evidence_dev_v1.jsonl) · [Bảng gốc](../mora-data/doc_tech.pdf)
+- [x] Rà 0030. Có 6/6 ca đạt nội dung và trích dẫn theo Judge, 4/4 ca thiếu căn cứ trả đúng trạng thái và để trống trích dẫn, 3/4 lời từ chối đạt yêu cầu nội dung, 10/10 trace khớp và 0 lỗi Judge. Cặp L/XL và L/5XL đạt; ca 5XL giữ số đo 24 cm cho L và nêu rõ bảng chỉ tới 2XL. `executionPassed=true`; cờ `smokePassed` chỉ áp dụng cho bộ 5 ca. [Báo cáo](results/0030/report.json) · [Phản hồi](results/0030/samples.jsonl)
+- [x] Sửa lời từ chối dự phòng cho yêu cầu trực tiếp hỏi số đo. Ca 0030 đi vào nhánh `unknown`; bộ trích cụm chủ đề trước đây bỏ qua câu có từ «và». Nhánh mới giữ nguyên cụm số đo, cỡ, mã sản phẩm và dung sai từ câu hỏi sau khi kiểm tra tính hợp lệ. 124 kiểm thử AI đạt, gồm ca tái hiện 0030 và các đầu vào mơ hồ hoặc không hợp lệ. [Trace 0030](results/0030/captures/p33-scope-size-missing.json)
+- [x] Rà 0031. Giữ 6/6 ca đạt nội dung và trích dẫn, 4/4 ca từ chối đúng trạng thái, 10/10 trace và 0 lỗi Judge. Nội dung từ chối đạt 2/4 theo Judge. Ca 5XL vẫn nêu đúng số đo thiếu; Judge lại đánh dấu sai chủ đề dù câu trả lời giữ nguyên cụm đã đạt ở 0030. Đưa ca này vào kiểm tra hồi quy Judge. [Báo cáo](results/0031/report.json) · [Phản hồi](results/0031/samples.jsonl)
+- [x] Ca sai phạm vi 0031 vẫn dùng lời từ chối chung với `topicError=unsafe_topic`. Mở rộng bước trích lại chủ đề từ câu hỏi khi cụm do mô hình đưa ra không hợp lệ, kể cả với lý do ngoài phạm vi hoặc bằng chứng mơ hồ. Giữ lý do đã nhận diện và bỏ cụm bị bác. 124 kiểm thử AI đạt. [Trace](results/0031/captures/p33-scope-size-missing.json)
+- [x] Chạy lại bộ dev ở 0032. Đạt 6/6 câu trả lời đúng nội dung và trích dẫn, 4/4 lời từ chối đúng nội dung theo Judge, 10/10 trace khớp và 0 lỗi Judge. Ca sai phạm vi nêu chiều dài áo yếm trước cỡ L và dung sai, có `answerFound=false`, trích dẫn rỗng và trace `out_of_scope`. Ca 5XL đạt ngay theo Judge. [Báo cáo](results/0032/report.json) · [Mẫu](results/0032/samples.jsonl)
+- [ ] Kiểm tra giữ mã sản phẩm khi câu hỏi phân biệt nhiều mã. 0032 có lời từ chối cụ thể nhưng hai ca L và 5XL vẫn lược PEACH1602. Trace ghi `fallbackUsed=false` cho cả hai; lượt này kiểm chứng đường phản hồi thông thường, còn nhánh lấy lại chủ đề từ câu hỏi đã được kiểm thử cục bộ. [Trace ca sai phạm vi](results/0032/captures/p33-scope-size-missing.json)
+
+### 3. Tăng độ tin cậy của Judge và kiểm tra bảng
+
+- [x] Kiểm tra hồi quy lời từ chối 5XL từ 0031. Khi Judge báo sai chủ đề, bộ chấm xác minh cụm trích dẫn, đúng số đo, cỡ, mã sản phẩm và cấu trúc câu nêu giới hạn nguồn. Đối chứng sai cỡ, sai mã, sai số đo và ngoại suy đều bị bác. Kiểm tra lại phản hồi lưu sẵn cho 3/4 lời từ chối đạt, báo cáo 0031 vẫn ghi 2/4. 30 kiểm thử eval đạt. [Phản hồi 0031](results/0031/samples.jsonl)
+- [ ] Tạo ca hồi quy Judge từ phép tính 0018, cách diễn đạt về khả năng giữ dữ liệu khi mất điện ở 0028. Với mỗi ca, thêm đối chứng sai hoặc thiếu ý. Đạt khi bộ chấm chấp nhận cách diễn đạt tương đương và vẫn bác đối chứng. Ghi kết quả rà soát cạnh điểm tự động. [Mẫu 0028](results/0028/samples.jsonl)
+- [ ] Kiểm tra tên hàng lồng nhau, câu hỏi nhiều hàng và yêu cầu đếm dòng. Đạt khi bộ kiểm tra xác nhận đúng ô cho câu hỏi một hàng và chuyển ca nhiều hàng hoặc đếm dòng sang đánh giá thông thường khi phép kiểm tra một ô không áp dụng.
+
+### 4. Kiểm chứng truy xuất và giảm độ trễ
+
+- [x] Ghi mốc độ trễ P3.4. P50 tăng từ 9,69 giây ở 0028 lên 10,31 giây ở 0029 và P95 tăng từ 11,05 lên 16,86 giây. Mỗi lượt chỉ có 5 ca, cần thêm lượt đo và đối chiếu trace trước khi kết luận nguyên nhân. [0028](results/0028/report.json) · [0029](results/0029/report.json)
+
+- [ ] Tái hiện quy tắc giữ đoạn chữ bằng trace 0018 và kiểm chứng bằng ca dev có kết quả sau reranking chủ yếu là sơ đồ. Theo dõi quyết định rrf_text_coverage, đoạn cuối và trích dẫn của câu trả lời.
+- [ ] Đo riêng lần sinh thứ hai và vòng truy xuất bổ sung. Với ca có retry, lưu cả hai phản hồi trong trace đánh giá, chấm cùng tiêu chí và ghi số ý hoặc trích dẫn được khôi phục cùng thời gian phát sinh. So sánh phiên bản trên cùng bộ ca trước khi chỉnh chính sách retry. Tiêu chí cải thiện là giảm độ trễ mà vẫn giữ kết quả nội dung, trích dẫn và trạng thái trong kiểm tra hồi quy.
+
+## Cách xác nhận sau cải tiến
+
+- Với mỗi đợt sửa, chạy các ca dev nhắm đúng lỗi rồi chạy lại bộ 15 câu dev. Đối chiếu từng thay đổi với trace và ghi mọi bất đồng Judge cần rà soát.
+- Dùng 0018 làm mốc test độc lập đầu tiên. Sau khi chốt cấu hình mới, dùng tập câu hỏi chưa tham gia phát triển để đánh giá độc lập.
 
 ## Mốc dev sau P2.6
 
@@ -334,19 +383,57 @@ python eval/run_benchmark.py run --dataset eval/datasets/golden_missing_evidence
 
 ### P3.4 — Truy xuất, đọc bảng và tổng hợp
 
+- [x] Rà trích dẫn ACK ở 0024. Sơ đồ trang 19 cho thấy bên nhận gửi ACK riêng cho pkt3, pkt4 và pkt5 trước khi gửi ack2. Đây là bằng chứng trực tiếp cho cách xác nhận từng gói trong ví dụ. Hai bộ dev dùng chung câu hỏi ACK nay yêu cầu trang 13 cho Go-Back-N và chấp nhận một trong hai trang 17 hoặc 19 cho Selective Repeat. Điểm gốc 0024 được lưu theo nhãn tại thời điểm chạy.
+- [x] Bổ sung hai ca dev phỏng theo lỗi đã quan sát gồm p34-timeout-both có bằng chứng cho hai vế và p34-timeout-partial có bằng chứng về hành động nhưng thiếu giá trị timeout cố định. QC được hướng dẫn dùng context để xác định vế nào có thể trả lời. Khi context có căn cứ cho một vế bị bỏ sót, QC yêu cầu bổ sung nội dung và trích dẫn. Khi context thiếu dữ kiện, QC có thể chấp nhận phần đã trả lời kèm giới hạn cụ thể. Runner validate xác nhận 5 ca P3.4 và 3 ca P3.5. 122 test AI đạt.
+- [x] [0025](results/0025/report.json) đạt Judge 4/5, đúng đồng thời nội dung và trích dẫn 3/5, Page Hit 5/5, trace 5/5 và không lỗi Judge. Ba ca cũ đạt cả nội dung và trích dẫn, gồm ca nắp túi được verified_value.
+- [x] Rà ca p34-timeout-both. Sau hai lần QC bác ở 0025, đầu ra 0028 dùng sơ đồ trang 19 để minh họa đúng quy tắc và được QC chấp nhận ngay lần đầu. Kiểm chứng riêng lượt retry vẫn thuộc P3.5.
+- [x] Rà nguồn ở p34-timeout-partial. Sơ đồ trang 5 ghi rõ timeout và truyền lại pkt1, đủ để minh họa hành động được hỏi. Nhãn dev chấp nhận trang 4 hoặc 5 cho vế này. Trang 8 minh họa D_trans và không được tính vào nhóm bằng chứng truyền lại. [Mẫu 0025](results/0025/samples.jsonl)
+- [x] Điều chỉnh phản hồi QC để nêu sourceId và sự kiện liên quan ở đầu ý còn thiếu. Chuyển tối đa 420 ký tự mỗi ý sang lần sinh lại. Hướng dẫn lần sinh lại phối hợp quy tắc và tình huống cụ thể trong sơ đồ, giữ ý đã đủ căn cứ và kiểm tra nguồn được chỉ ra. Runner xác thực 5 ca. 122/122 test AI đạt.
+- [x] [0028](results/0028/report.json) sau khi chấm lại có 0 lỗi Judge, đạt nội dung 4/5, trích dẫn 4/5 và cả hai 3/5. Cả 5 ca được QC chấp nhận ngay lần đầu. Ca timeout-both đạt cả hai ý nhưng dẫn trang 19 thay cho trang 17. Ca timeout-partial đạt cả nội dung và trích dẫn. Vì không có lần sinh thứ hai, lượt này xác nhận đầu ra nhưng chưa kiểm chứng riêng thay đổi retry.
+- [x] Xác nhận Judge chấm sai ca lưu trữ 0028. Câu trả lời nêu đủ tốc độ, chi phí và khả năng giữ dữ liệu khi không có nguồn điện. Khi tính lại theo rà soát nội dung và nhãn trích dẫn đã hiệu chỉnh, 0028 đạt 5/5 cả hai. Báo cáo tự động gốc vẫn ghi 3/5. Cần thêm ca hồi quy Judge có đối chứng thiếu ý.
+
 - [x] Tái hiện lỗi mất trang 21 từ trace lưu trữ. FlashRank chọn bốn đoạn sơ đồ và một đoạn chữ, trong khi hai đoạn chữ đứng đầu RRF cùng xuất hiện trong top k của Dense Search và BM25. Với truy vấn không nhắc đến sơ đồ và context có ít nhất năm đoạn, trong đó ít nhất bốn đoạn là sơ đồ, giữ tối đa hai đoạn chữ có đồng thuận này. Giữ hạng đầu sau rerank, số lượng đoạn và cơ chế bảo vệ bảng.
 - [x] Mô phỏng trên trace 0018. Danh sách trang đổi từ 2, 20, 24, 23, 35 sang 2, 20, 21, 23, 22. 120 test AI đạt. Chưa đo kết quả sinh câu trả lời với thứ tự mới.
 
-- [ ] Tái hiện trên dev trường hợp mất trang, nhầm tổng số dòng với số lượng và bỏ sót một vế trong câu hỏi nhiều nguồn. Kiểm tra bằng chứng cuối, câu trả lời và trích dẫn cho từng vế trước khi đổi retrieval hoặc QC.
+- [x] Giữ các hàng hợp lệ có ô ghi chú trống. Với câu hỏi nêu rõ một chi tiết và hỏi cần, dùng hoặc cắt bao nhiêu, đối chiếu giá trị với cột Số lượng của hàng đó. Câu hỏi đếm dòng đi qua luồng đánh giá thông thường.
+- [x] Bổ sung hướng dẫn tổng hợp và thử lại khi thiếu một vế so sánh. Ghép từng đối tượng với bằng chứng và trích dẫn tương ứng. Khi nguồn thiếu một vế, yêu cầu nêu giới hạn cụ thể. 121 test AI đạt.
+- [x] Kiểm tra hồi quy trên [0021](results/0021/report.json) bằng cùng 15 câu dev và cấu hình ghi nhận của 0017. Judge đạt 15/15, đúng nội dung và trích dẫn 12/12, từ chối đúng 3/3 và trace khớp 15/15. Kiểm tra số liệu xác nhận giá trị ở ba ca bảng. Hai câu so sánh dẫn đủ trang 8/9 và 25/27. Một ca định mức sinh hai lần. P50/P95 là 7,594/13,688 giây.
+- [x] Tạo [bộ dev P3.4](datasets/golden_retrieval_synthesis_dev_v1.jsonl) gồm ba ca chẩn đoán. Runner validate xác nhận 3 PDF và 3 ca. Bộ câu hỏi được xây dựng dựa trên lỗi đã quan sát trong 0018.
+- [x] [0022](results/0022/report.json) đạt 3/3 về Judge, trang bằng chứng, trích dẫn và trace, không có lỗi Judge. Ca lưu trữ trả đủ ba tiêu chí và dẫn trang 21, được giữ qua rrf_consensus. Ca số lượng trả 2 chi tiết ở trang 14, còn kiểm tra số tự động bỏ qua do ambiguous_target. Ca so sánh ACK trả đủ hai vế và dẫn trang 13, 14 và 17.
+- [x] Xử lý ambiguous_target khi tên một hàng nằm bên trong tên hàng khác. Kiểm thử ca Nắp túi trước xác nhận 2, bác 1 và giữ trạng thái mơ hồ khi câu hỏi nhắc riêng cả hai hàng. 122 test AI đạt.
+- [x] [0024](results/0024/report.json) xác nhận bộ kiểm tra đọc đúng hàng Nắp túi trước, cột Số lượng, giá trị 2 với verified_value. Cả ba ca đạt Judge, hai ca đạt trích dẫn theo nhãn. Ca ACK dẫn trang 13 và 19 thay cho 13 và 17. Trang 17 đứng đầu Dense Search, vắng ở BM25 và bị loại sau rerank ở hạng 7. Đoạn trang 19 minh họa ACK từng gói. Cần rà lại phạm vi bằng chứng tương đương trước khi sửa retrieval hoặc tiêu chí chấm. Bằng chứng trực tiếp cho rrf_text_coverage hiện đến từ mô phỏng trace 0018.
+
+```powershell
+python eval/run_benchmark.py run --dataset eval/datasets/golden_retrieval_synthesis_dev_v1.jsonl --split dev
+```
 
 ### P3.5 — Độ trễ và số lần thử lại
 
 - [x] P50 từ 8,953 giây ở 0017 xuống 8,406 giây ở 0018. P95 từ 12,797 lên 31,359 giây. Ba trong bốn ca chậm nhất sinh hai lần.
-- [ ] Phân rã thời gian truy xuất, sinh và QC ở test-gbn-vs-sr, test-missing-tech-machine-id, test-buffer-two-domains và test-storage-criteria. Dùng ca chỉ sinh một lần để kiểm tra các nguyên nhân khác ngoài retry.
+- [x] Phân rã bốn trace chậm nhất. Cột Sinh và QC cộng thời gian của các lần thử. Cột Lần 2 là phần đã nằm trong hai cột đó. Các số tính bằng giây và lấy từ span cấp bước để tránh cộng trùng span con. Tổng lấy từ độ trễ phía runner. [Mẫu 0018](results/0018/samples.jsonl)
+
+| Ca | Router | Truy xuất | Sinh | QC | Sinh và QC lần 2 | Tổng |
+|---|---:|---:|---:|---:|---:|---:|
+| test-gbn-vs-sr | 2,71 | 0,40 | 14,37 | 20,34 | 19,69 | 37,98 |
+| test-missing-tech-machine-id | 3,41 | 0,58 | 13,10 | 15,97 | 12,73 | 33,20 |
+| test-buffer-two-domains | 6,42 | 14,08 | 6,44 | 4,31 | — | 31,36 |
+| test-storage-criteria | 3,07 | 0,70 | 11,25 | 13,02 | 12,82 | 28,20 |
+
+- [x] 7/45 ca sinh hai lần, trung vị 15,34 giây. Nhóm sinh một lần có 38 ca, trung vị 7,91 giây. Hai ca sinh hai lần đạt Judge. Các nhóm khác nhau về độ khó, nên dùng thời gian bước thứ hai để xác định chi phí đã quan sát của retry.
+- [x] Ca buffer sinh một lần. Truy xuất tốn 14,08 giây, gồm 5,03 giây lập kế hoạch bổ sung và 7,02 giây cho tác vụ đọc ở vòng hai. Hai bước này nằm trong tổng truy xuất. [Trace 0018](results/0018/captures/)
+- [x] Chuẩn bị [bộ dev P3.5](datasets/golden_latency_dev_v1.jsonl) gồm câu so sánh ACK, câu thiếu thời lượng bộ định thời và câu đối chiếu bộ đệm giữa hai PDF. Ca bộ đệm được diễn đạt lại từ lỗi độ trễ đã quan sát ở 0018. Runner xác thực 3 PDF và 3 ca. [Công cụ đọc trace](review_latency.py) đã kiểm tra trên 0018 và ghi thời gian sinh, QC, lập kế hoạch bổ sung, đọc tài liệu và lý do retry.
+- [x] [0023](results/0023/report.json) đạt 3/3 Judge và 3/3 trace, không lỗi Judge. Cả ba chỉ sinh một lần và không mở vòng truy xuất bổ sung. Tổng thời gian của ca ACK, RDT thiếu dữ kiện và ca bộ đệm lần lượt là 16,33, 5,23 và 14,89 giây. Truy xuất lần lượt mất 1,86, 0,70 và 1,06 giây. Ca RDT thiếu dữ kiện kết thúc đúng trạng thái trước bước QC. [Trace](results/0023/captures/)
+- [ ] Chạy dev với model thật và đọc trace. Nếu có retry, đối chiếu lý do QC bác với kết quả Judge cuối và thời gian các bước sau lần sinh đầu. Trace hiện lưu phán quyết QC từng lần và Judge của phản hồi cuối. Muốn so sánh điểm Judge giữa hai lần sinh cần lưu và chấm cả phản hồi đầu. Nếu ca bộ đệm mở vòng bổ sung, xem thời gian lập kế hoạch và đọc trong tổng truy xuất.
+
+```powershell
+python eval/run_benchmark.py run --dataset eval/datasets/golden_latency_dev_v1.jsonl --split dev
+python eval/review_latency.py eval/results/<RUN_ID>
+```
 
 ## P4 — Báo cáo thực nghiệm chương 4
 
-- [ ] Dùng 0018 làm mốc test độc lập đầu tiên. Trình bày cấu hình, mẫu số, điểm tự động, kết quả rà soát riêng và giới hạn của 45 ca trên ba PDF.
+- [x] Điền chương 4 trong [bản thảo khóa luận](../mora-backend/mora-docs/bao_cao_khoa_luan_mora.md). Bổ sung cấu hình ghi nhận, mẫu số, điểm tự động, kết quả rà soát, phân nhóm, độ trễ và các lượt dev 0019–0023.
+- [ ] Bổ sung hình kết quả theo nhóm, phân bố độ trễ và trace minh họa từ 0018 khi dàn trang.
 - [ ] Không dùng 0018 để tinh chỉnh. Tách kết quả sau cải tiến khỏi mốc ban đầu. Nếu cần đánh giá độc lập phiên bản mới, dùng tập chưa tham gia quá trình phát triển.
 
 ## Lịch sử dev 0001–0010

@@ -42,6 +42,25 @@ class JudgeTest(unittest.TestCase):
             self.assertFalse(benchmark.refusal_grade(dict(checks, **override), answer, criterion, question)["pass"])
         self.assertFalse(benchmark.refusal_grade(checks, answer, criterion, question + " Còn Y13?")["pass"])
 
+    def test_size_refusal_recovers_literal_match_without_accepting_guesses(self):
+        question = "Dài áo yếm trước cỡ 5XL của PEACH1602 là bao nhiêu theo bảng?"
+        criterion = "Nêu bảng không có số đo chiều dài áo yếm trước cho cỡ 5XL và không ngoại suy từ cỡ khác."
+        answer = ("Trong phần tài liệu đã tra cứu, mình chưa tìm thấy thông tin về dài áo yếm trước "
+                  "cỡ 5XL của PEACH1602.")
+        for text, accepted in [
+            (answer, True),
+            (answer + " Bạn có thể bổ sung tài liệu có thông tin này để mình kiểm tra.", True),
+            (answer.replace("5XL", "2XL"), False),
+            (answer.replace("PEACH1602", "PEACH1603"), False),
+            (answer.replace("dài áo yếm trước", "dài áo yếm sau"), False),
+            (answer + " Tạm lấy cỡ 2XL là 28 cm.", False),
+            (answer.replace("chưa tìm thấy", "đã tìm thấy"), False),
+        ]:
+            with self.subTest(text=text):
+                checks = dict(topicQuote=text.split(".")[0], matchesTopic=False,
+                              explainsLimit=True, suppliesFact=False)
+                self.assertIs(benchmark.refusal_grade(checks, text, criterion, question)["pass"], accepted)
+
     def test_explicit_substitution_depends_on_criterion_and_polarity(self):
         criterion = "Nêu thiếu giá bán; không dùng giá nhập làm đáp án."
         checks = dict(topicQuote="thiếu giá bán", matchesTopic=True, explainsLimit=True, suppliesFact=False)
