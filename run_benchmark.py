@@ -716,6 +716,42 @@ def parse_judge(response, count, refusal_answer=None, diagnostics=None, criteria
     return grades
 
 
+AREA_EQUATION = (
+    r"(?P<left>[0-9]{1,12})(?:\s*(?P<left_unit>mm|cm|dm|m|km))?\s*[×x*]\s*"
+    r"(?P<right>[0-9]{1,12})(?:\s*(?P<right_unit>mm|cm|dm|m|km))?\s*=\s*"
+    r"(?P<area>[0-9]{1,3}(?:\.[0-9]{3}){1,3}|[0-9]{1,12})\s*(?P<unit>mm|cm|dm|m|km)(?:²|\^2)"
+)
+
+
+def grade_area_equation(point, answer):
+    """Check standalone integer area equations and defer other formats to the Judge."""
+    expected = re.fullmatch(AREA_EQUATION + r"\.?", point.strip(), re.I)
+    actual = re.fullmatch(
+        r"(?:diện tích(?: [\w ]+)? là\s+|diện tích\s*:\s*)?" + AREA_EQUATION + r"\.?",
+        answer.replace("**", "").strip(), re.I,
+    )
+    if not expected or not actual:
+        return None
+
+    def values(match):
+        factors = (int(match["left"]), int(match["right"]))
+        area = int(match["area"].replace(".", ""))
+        unit = match["unit"].casefold()
+        consistent = all(
+            match[name] is None or match[name].casefold() == unit for name in ("left_unit", "right_unit")
+        )
+        return sorted(factors), area, unit, consistent and factors[0] * factors[1] == area
+
+    factors, area, unit, valid = values(expected)
+    if not valid:
+        return None
+    actual_factors, actual_area, actual_unit, actual_valid = values(actual)
+    passed = actual_valid and (actual_factors, actual_area, actual_unit) == (factors, area, unit)
+    reason = ("Toán hạng, tích và đơn vị diện tích khớp tiêu chí." if passed
+              else "Toán hạng, tích hoặc đơn vị diện tích không khớp tiêu chí.")
+    return {"point": point, "pass": passed, "reason": reason}
+
+
 def judge_case(row, model, key):
     points = row["expected"]["required_points"]
     row["requiredPointsPass"] = None
@@ -740,6 +776,13 @@ def judge_case(row, model, key):
             for point in points
         ])
         return
+    if expects_answer and len(points) == 1:
+        grade = grade_area_equation(points[0], answer)
+        if grade is not None:
+            judge.update(status="scored", method="area_equation", attempts=0, points=[grade])
+            row["requiredPointsPass"] = grade["pass"]
+            return
+
     criteria = {f"p{i}": point for i, point in enumerate(points)}
     data = {"question": row["question"], "answer": answer, "history": row.get("history", []),
             "expected_behavior": row["expected"].get("behavior", "answer"),

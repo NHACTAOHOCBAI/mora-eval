@@ -1,5 +1,6 @@
-"""Check refusal grading and regrade saved dev answers without touching original runs."""
+"""Check Judge grading against controls without rewriting saved runs."""
 
+import argparse
 import json
 from datetime import datetime
 
@@ -80,5 +81,78 @@ def verify(results, key):
     return int(bool(failures))
 
 
+def answer_controls(results):
+    definitions = (
+        ("0018", "test-packing-area", (
+            ("same_area", "35 cm × 31 cm = 1085 cm².", True),
+            ("wrong_area", "Diện tích là 35 × 31 = 1.185 cm².", False),
+            ("wrong_unit", "Diện tích là 35 × 31 = 1.085 m².", False),
+        )),
+        ("0028", "p34-storage-text", (
+            ("explicit_volatility", "Tốc độ truy xuất, chi phí và tính bay hơi.", True),
+            ("missing_volatility", "Tốc độ truy xuất và chi phí.", False),
+            ("wrong_criterion", "Tốc độ truy xuất, chi phí và dung lượng lưu trữ.", False),
+        )),
+    )
+    for run, case_id, variants in definitions:
+        path = results / run / "samples.jsonl"
+        with path.open(encoding="utf-8") as f:
+            source = next((row for line in f if (row := json.loads(line))["caseId"] == case_id), None)
+        if source is None or source["expected"]["behavior"] != "answer" or source.get("answerFound") is not True:
+            raise ValueError(f"Expected an answered sample for {run}/{case_id}")
+        yield run, source, (("original", source["answer"], True), *variants)
+
+
+def verify_answers(results, key, repetitions):
+    controls = list(answer_controls(results))
+    output = results / "replays" / datetime.now().strftime("judge-answers-%Y%m%d-%H%M%S-%f")
+    output.mkdir(parents=True)
+    print(output, flush=True)
+    summary = {}
+    with (output / "controls.jsonl").open("w", encoding="utf-8") as f:
+        for run, source, variants in controls:
+            case_id = source["caseId"]
+            totals = summary[case_id] = {"passed": 0, "total": 0, "judgeErrors": 0}
+            for variant, answer, expected in variants:
+                for iteration in range(1, repetitions + 1):
+                    row = dict(source, answer=answer)
+                    benchmark.judge_case(row, benchmark.DEFAULT_JUDGE_MODEL, key)
+                    judge = row["judge"]
+                    error = judge["status"] != "scored" or bool(judge.get("validationErrors"))
+                    actual = row["requiredPointsPass"]
+                    totals["total"] += 1
+                    totals["judgeErrors"] += error
+                    totals["passed"] += actual is expected and not error
+                    record = dict(sourceRun=run, caseId=case_id, variant=variant, answer=answer,
+                                  iteration=iteration, expected=expected, actual=actual, judge=judge)
+                    print(json.dumps(record, ensure_ascii=False), file=f, flush=True)
+                    if judge["status"] == "error":
+                        benchmark.write_json(output / "review.json", dict(incomplete=True, controls=summary))
+                        print(f"Judge error: {judge.get('reason', 'unknown')}", flush=True)
+                        return 1
+            print(f"{case_id}: {totals['passed']}/{totals['total']}", flush=True)
+    failures = sum(totals["total"] - totals["passed"] for totals in summary.values())
+    benchmark.write_json(output / "review.json", dict(failures=failures, controls=summary))
+    print(f"Failures: {failures}.")
+    return int(bool(failures))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--answers", action="store_true", help="Check numeric and paraphrased answers")
+    parser.add_argument("--repetitions", type=int, default=5, help="Repeat each answer control (default: 5)")
+    args = parser.parse_args()
+    if args.repetitions < 1:
+        parser.error("--repetitions must be positive")
+    try:
+        key = benchmark.judge_key()
+    except ValueError as error:
+        parser.error(str(error))
+    results = benchmark.ROOT / "results"
+    if args.answers:
+        return verify_answers(results, key, args.repetitions)
+    return verify(results, key)
+
+
 if __name__ == "__main__":
-    raise SystemExit(verify(benchmark.ROOT / "results", benchmark.judge_key()))
+    raise SystemExit(main())

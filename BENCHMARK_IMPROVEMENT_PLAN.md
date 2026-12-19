@@ -1,6 +1,6 @@
 # Checklist khắc phục benchmark và pipeline RAG
 
-**Ưu tiên hiện tại là kiểm tra hồi quy Judge.** Lượt 0032 đạt 10/10 theo Judge trên bộ dev thiếu bằng chứng. Hai lời từ chối về cỡ L và 5XL nêu đúng số đo cần tìm nhưng chưa nhắc mã PEACH1602. Lượt 0029 đạt 5/5 cả nội dung và trích dẫn trên bộ dev P3.4. Lượt 0018 là mốc test độc lập đầu tiên. [0032](results/0032/report.json) · [0029](results/0029/report.json) · [0018](results/0018/report.json)
+**Ưu tiên tiếp theo là kiểm chứng truy xuất và đo độ trễ theo từng bước.** Lượt 0033 đạt 3/3 trên bộ dev bảng, đúng cả nội dung, trích dẫn và nhánh xác thực. [0033](results/0033/report.json) Replay chấm đáp án đạt 40/40 cho hai ca diện tích và phân tầng lưu trữ. [Replay](results/replays/judge-answers-20261219-123051-745322/review.json) Lượt 0032 đạt 10/10 theo Judge trên bộ dev thiếu bằng chứng. Hai lời từ chối về cỡ L và 5XL nêu đúng số đo cần tìm nhưng chưa nhắc mã PEACH1602. Lượt 0029 đạt 5/5 cả nội dung và trích dẫn trên bộ dev P3.4. Lượt 0018 là mốc test độc lập đầu tiên. [0032](results/0032/report.json) · [0029](results/0029/report.json) · [0018](results/0018/report.json)
 
 ## Đánh giá pipeline hiện tại
 
@@ -36,8 +36,12 @@ Nguồn đối chiếu gồm [test 0018](results/0018/report.json), [dev 0019](r
 ### 3. Tăng độ tin cậy của Judge và kiểm tra bảng
 
 - [x] Kiểm tra hồi quy lời từ chối 5XL từ 0031. Khi Judge báo sai chủ đề, bộ chấm xác minh cụm trích dẫn, đúng số đo, cỡ, mã sản phẩm và cấu trúc câu nêu giới hạn nguồn. Đối chứng sai cỡ, sai mã, sai số đo và ngoại suy đều bị bác. Kiểm tra lại phản hồi lưu sẵn cho 3/4 lời từ chối đạt, báo cáo 0031 vẫn ghi 2/4. 30 kiểm thử eval đạt. [Phản hồi 0031](results/0031/samples.jsonl)
-- [ ] Tạo ca hồi quy Judge từ phép tính 0018, cách diễn đạt về khả năng giữ dữ liệu khi mất điện ở 0028. Với mỗi ca, thêm đối chứng sai hoặc thiếu ý. Đạt khi bộ chấm chấp nhận cách diễn đạt tương đương và vẫn bác đối chứng. Ghi kết quả rà soát cạnh điểm tự động. [Mẫu 0028](results/0028/samples.jsonl)
-- [ ] Kiểm tra tên hàng lồng nhau, câu hỏi nhiều hàng và yêu cầu đếm dòng. Đạt khi bộ kiểm tra xác nhận đúng ô cho câu hỏi một hàng và chuyển ca nhiều hàng hoặc đếm dòng sang đánh giá thông thường khi phép kiểm tra một ô không áp dụng.
+- [x] Thêm chế độ `verify_judge.py --answers` để chấm lại nguyên văn phản hồi phép tính 0018 và ca phân tầng lưu trữ 0028, kèm phương án đúng tương đương và đối chứng sai kết quả, sai đơn vị, thiếu hoặc thay sai tiêu chí lưu trữ. Chế độ mặc định vẫn kiểm tra lời từ chối. [Script](verify_judge.py)
+- [x] Chạy Judge thực trên 8 biến thể, mỗi biến thể 5 lần. Replay đạt 30/40, không có lỗi Judge hay lỗi định dạng. Ca lưu trữ đạt 20/20. Ca diện tích đạt 10/20: bác đúng cả 10 lượt sai kết quả hoặc đơn vị, nhưng bác nhầm cả 10 lượt đúng, gồm dạng 1.085 cm² và 1085 cm². [Tổng hợp](results/replays/judge-answers-20261219-122615-939144/review.json) · [Chi tiết](results/replays/judge-answers-20261219-122615-939144/controls.jsonl)
+- [x] Kiểm tra trực tiếp tiêu chí đơn là phép nhân số nguyên tính diện tích khi phản hồi có phương trình rõ ràng. Đối chiếu toán hạng, tích và đơn vị, hỗ trợ dấu chấm phân cách hàng nghìn và chữ đậm Markdown. Các câu ngoài mẫu tiếp tục qua Judge. Kiểm tra lại ca diện tích đã lưu đạt 20/20 qua đúng đường chấm benchmark, không gọi API. 32 kiểm thử eval đạt. [Bộ chấm](run_benchmark.py)
+- [x] Replay mới đạt 40/40, tăng từ 30/40. Phép tính diện tích đạt 20/20 bằng kiểm tra trực tiếp, ca phân tầng lưu trữ đạt 20/20 qua Judge. Cả 40 lượt không có lỗi Judge hoặc lỗi định dạng. [Tổng hợp](results/replays/judge-answers-20261219-123051-745322/review.json) · [Chi tiết](results/replays/judge-answers-20261219-123051-745322/controls.jsonl)
+- [x] Sửa nhận diện yêu cầu đếm dòng trước khi xác thực từng ô. Câu đếm có thể nhắc đủ tên hàng và cột nhưng cần đếm trên bảng, nên được chuyển sang QC thông thường. 125 kiểm thử AI đạt, gồm kiểm thử luồng đếm và ca tên hàng lồng nhau. [Bộ xác thực](../mora-ai/app/services/table_validation.py) · [Kiểm thử](../mora-ai/tests/test_table_validation.py)
+- [x] Chạy bộ dev bảng ở 0033. Đạt 3/3 nội dung và trích dẫn trang 14, 3/3 trace, 0 lỗi Judge. Ca một hàng xác thực đúng ô Nắp túi trước = 2 (`verified_value`). Ca hai hàng trả 1 và 2 (`ambiguous_target`), ca đếm trả 7 dòng (`derived_or_comparison`). Cả hai ca tổng hợp chuyển qua QC và đạt ngay lần đầu. [Báo cáo](results/0033/report.json) · [Trace](results/0033/captures/)
 
 ### 4. Kiểm chứng truy xuất và giảm độ trễ
 

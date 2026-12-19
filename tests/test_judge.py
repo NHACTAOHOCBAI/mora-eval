@@ -42,6 +42,34 @@ class JudgeTest(unittest.TestCase):
             self.assertFalse(benchmark.refusal_grade(dict(checks, **override), answer, criterion, question)["pass"])
         self.assertFalse(benchmark.refusal_grade(checks, answer, criterion, question + " Còn Y13?")["pass"])
 
+    def test_standalone_area_equation_uses_arithmetic(self):
+        point = "35 × 31 = 1.085 cm²."
+        for answer, expected in [
+            ("Diện tích mặt hình chữ nhật là 35 × 31 = **1.085 cm²**.", True),
+            ("35 cm × 31 cm = 1085 cm².", True),
+            ("31 x 35 = 1085 cm^2.", True),
+            ("Diện tích là 35 × 31 = 1.185 cm².", False),
+            ("Diện tích là 35 × 31 = 1.085 m².", False),
+            ("35 mm × 31 cm = 1085 cm².", False),
+            ("5 × 217 = 1085 cm².", False),
+        ]:
+            with self.subTest(answer=answer), patch.object(benchmark, "http") as http:
+                row = dict(sample(), answer=answer, expected={"required_points": [point]})
+                benchmark.judge_case(row, "judge", "key")
+                self.assertIs(row["requiredPointsPass"], expected)
+                self.assertEqual(row["judge"]["method"], "area_equation")
+                http.assert_not_called()
+
+    def test_area_equation_defers_unrecognized_answer_or_inconsistent_criterion(self):
+        point = "35 × 31 = 1.085 cm²."
+        for criterion, answer in [
+            (point, "35 × 31 = 1085 cm². Nhưng diện tích thực là 900 cm²."),
+            (point, "1085 cm²."),
+            ("35 × 31 = 1.086 cm².", "35 × 31 = 1086 cm²."),
+        ]:
+            with self.subTest(answer=answer):
+                self.assertIsNone(benchmark.grade_area_equation(criterion, answer))
+
     def test_size_refusal_recovers_literal_match_without_accepting_guesses(self):
         question = "Dài áo yếm trước cỡ 5XL của PEACH1602 là bao nhiêu theo bảng?"
         criterion = "Nêu bảng không có số đo chiều dài áo yếm trước cho cỡ 5XL và không ngoại suy từ cỡ khác."
