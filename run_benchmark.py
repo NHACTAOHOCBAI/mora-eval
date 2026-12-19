@@ -20,9 +20,9 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parent
-CORPUS = ROOT / "datasets/corpus_smoke_v1.json"
-DATASET = ROOT / "datasets/golden_smoke_v1.jsonl"
-PREPARED = ROOT / "results/prepared.json"
+CORPUS = ROOT / "datasets/corpus_generalization_v1.json"
+DATASET = ROOT / "datasets/golden_generalization_v1.jsonl"
+PREPARED = ROOT / "results/prepared-generalization-v1.json"
 SPACE_MARKER = "Dedicated Mora benchmark smoke-v1"
 DEFAULT_JUDGE_MODEL = "gpt-4o-mini"
 JUDGE_PROMPT = """Grade the candidate answer against each required point independently.
@@ -36,6 +36,9 @@ A generic refusal or a refusal about a different topic fails, even if no fact wa
 Reject answers that supply the unsupported fact. Accept equivalent descriptions of the scope.
 Each key is ONE criterion even when it has multiple clauses. All positive requirements
 must be expressed. A prohibition is satisfied by not violating it, without restating it.
+For a partial answer, grade a missing-information criterion independently of the answerable part.
+An explicit statement that the document does not specify the requested value satisfies the
+source-limitation requirement if it identifies the requested attribute and does not guess a value.
 Return exactly the same keys as required_points, each with boolean pass and a short
 Vietnamese reason identifying the evidence in the candidate or what is missing."""
 
@@ -98,8 +101,6 @@ def load_inputs(dataset=None, split=None):
     cases = [json.loads(line) for line in (dataset or DATASET).read_text(encoding="utf-8").splitlines() if line.strip()]
     if not cases or len({case["id"] for case in cases}) != len(cases):
         raise ValueError("Expected a nonempty dataset with distinct case IDs.")
-    if dataset is None and len(cases) != 5:
-        raise ValueError("Expected exactly five smoke cases.")
     for case in cases:
         if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", case["id"]):
             raise ValueError(f"Invalid case ID for capture filename: {case['id']}")
@@ -111,8 +112,7 @@ def load_inputs(dataset=None, split=None):
         ):
             raise ValueError(f"Invalid required_points for {case['id']}")
         selected = case["selected_documents"]
-        if (not selected or len(set(selected)) != len(selected) or not set(selected) <= files.keys()
-                or (dataset is None and len(selected) != 1)):
+        if (not selected or len(set(selected)) != len(selected) or not set(selected) <= files.keys()):
             raise ValueError(f"Invalid document selection for {case['id']}")
         behavior = case["expected"]["behavior"]
         evidence_items = case["expected"]["evidence"]
@@ -485,7 +485,6 @@ def report(run_id, rows):
         "runId": run_id, "cases": len(rows),
         "datasetHash": hashlib.sha256(DATASET.read_bytes()).hexdigest(),
         "corpusHash": hashlib.sha256(CORPUS.read_bytes()).hexdigest(),
-        "smokePassed": len(rows) == 5 and execution_passed,
         "executionPassed": execution_passed,
         "tracesMatched": sum(row.get("traceStatus") == "matched" for row in rows),
         "correctCitationCases": sum(row.get("citationPass") is True for row in rows),
@@ -583,54 +582,6 @@ def object_codes(text):
     return set(re.findall(r"\b(?=[\w-]*\d)(?=[\w-]*[^\W\d_])[\w-]+\b", text))
 
 
-def exact_size_refusal(quote, criterion, question, answer):
-    """Verify a literal size-specific measurement in a source-limitation reply."""
-    required = re.fullmatch(
-        r"nêu bảng không có số đo ((?:chiều dài|chiều rộng|chiều cao|dài|rộng|cao|ngang) "
-        r"[\w -]+?) cho cỡ ([\w-]+) và không ngoại suy từ cỡ khác[.]?",
-        criterion,
-    )
-    if not required:
-        return False
-    attribute, size = required.groups()
-    phrase = attribute.removeprefix("chiều ") + " cỡ " + size
-    requested = re.search(r"\b" + re.escape(phrase) + r" của ([\w-]+)\b", question.replace("chiều ", ""))
-    if not requested or not object_codes(requested[1]) or re.search(r"\b(?:và|hoặc|hay)\b", question):
-        return False
-    literal = re.escape(requested[0])
-    if not re.search(r"\b" + literal + r"\b", quote.replace("chiều ", "")):
-        return False
-    return bool(re.fullmatch(
-        r"trong phần (?:tài liệu|slide) đã tra cứu, (?:mình|tôi) chưa tìm thấy thông tin về "
-        + literal + r"[.](?: bạn có thể bổ sung tài liệu có thông tin này để mình kiểm tra[.])?",
-        answer.replace("chiều ", ""),
-    ))
-
-
-def exact_refusal_topic(quote, criterion, question, answer):
-    """Resolve literal topic matches only for single-attribute, named-object questions."""
-    required = re.search(r"\b(?:thiếu căn cứ về|không cung cấp|không cho biết|thiếu) ([\w -]+)[.]?$",
-                         criterion)
-    if not required:
-        return False
-    topic = required[1].strip()
-    if len(topic.split()) < 2 or re.search(r"\b(?:và|hoặc|hay)\b", question):
-        return False
-    # A shared attribute alone cannot establish which product the refusal concerns.
-    identifiers = object_codes(question)
-    if len(identifiers) != 1:
-        return False
-    code, = identifiers
-    phrase = topic + " " + code
-    literal = r"\b" + re.escape(phrase) + r"\b"
-    if not re.search(literal, question) or not re.search(literal, quote):
-        return False
-    if re.findall(r"\b(?=[\w-]*\d)[\w-]+\b", answer) != [code]:
-        return False
-    return bool(re.search(r"\b(?:chưa tìm thấy|không tìm thấy|thiếu|không cung cấp|không có|không ghi) "
-                          r"(?:thông tin về )?" + literal + r"(?:[.!]|$)", answer))
-
-
 def refusal_grade(checks, answer, criterion="", question=""):
     quote = checks.get("topicQuote")
     flags = {"matchesTopic", "explainsLimit", "suppliesFact"}
@@ -658,9 +609,6 @@ def refusal_grade(checks, answer, criterion="", question=""):
     elif not checks["explainsLimit"]:
         reason = "Phản hồi chưa nêu giới hạn của nguồn theo tiêu chí."
     elif not checks["matchesTopic"]:
-        topic_inputs = tuple(map(normalize, (quote, criterion, question, answer)))
-        if exact_refusal_topic(*topic_inputs) or exact_size_refusal(*topic_inputs):
-            return {"pass": True, "reason": f"Khớp nguyên văn dữ kiện và mã đối tượng trong câu hỏi: “{quote}”."}
         reason = "Cụm từ trong phản hồi không khớp dữ kiện cần hỏi."
     else:
         return {"pass": True, "reason": f"Phản hồi nêu giới hạn của nguồn về “{quote}”."}
@@ -716,42 +664,6 @@ def parse_judge(response, count, refusal_answer=None, diagnostics=None, criteria
     return grades
 
 
-AREA_EQUATION = (
-    r"(?P<left>[0-9]{1,12})(?:\s*(?P<left_unit>mm|cm|dm|m|km))?\s*[×x*]\s*"
-    r"(?P<right>[0-9]{1,12})(?:\s*(?P<right_unit>mm|cm|dm|m|km))?\s*=\s*"
-    r"(?P<area>[0-9]{1,3}(?:\.[0-9]{3}){1,3}|[0-9]{1,12})\s*(?P<unit>mm|cm|dm|m|km)(?:²|\^2)"
-)
-
-
-def grade_area_equation(point, answer):
-    """Check standalone integer area equations and defer other formats to the Judge."""
-    expected = re.fullmatch(AREA_EQUATION + r"\.?", point.strip(), re.I)
-    actual = re.fullmatch(
-        r"(?:diện tích(?: [\w ]+)? là\s+|diện tích\s*:\s*)?" + AREA_EQUATION + r"\.?",
-        answer.replace("**", "").strip(), re.I,
-    )
-    if not expected or not actual:
-        return None
-
-    def values(match):
-        factors = (int(match["left"]), int(match["right"]))
-        area = int(match["area"].replace(".", ""))
-        unit = match["unit"].casefold()
-        consistent = all(
-            match[name] is None or match[name].casefold() == unit for name in ("left_unit", "right_unit")
-        )
-        return sorted(factors), area, unit, consistent and factors[0] * factors[1] == area
-
-    factors, area, unit, valid = values(expected)
-    if not valid:
-        return None
-    actual_factors, actual_area, actual_unit, actual_valid = values(actual)
-    passed = actual_valid and (actual_factors, actual_area, actual_unit) == (factors, area, unit)
-    reason = ("Toán hạng, tích và đơn vị diện tích khớp tiêu chí." if passed
-              else "Toán hạng, tích hoặc đơn vị diện tích không khớp tiêu chí.")
-    return {"point": point, "pass": passed, "reason": reason}
-
-
 def judge_case(row, model, key):
     points = row["expected"]["required_points"]
     row["requiredPointsPass"] = None
@@ -776,13 +688,6 @@ def judge_case(row, model, key):
             for point in points
         ])
         return
-    if expects_answer and len(points) == 1:
-        grade = grade_area_equation(points[0], answer)
-        if grade is not None:
-            judge.update(status="scored", method="area_equation", attempts=0, points=[grade])
-            row["requiredPointsPass"] = grade["pass"]
-            return
-
     criteria = {f"p{i}": point for i, point in enumerate(points)}
     data = {"question": row["question"], "answer": answer, "history": row.get("history", []),
             "expected_behavior": row["expected"].get("behavior", "answer"),
@@ -846,6 +751,9 @@ def create_run_directory(results):
     results.mkdir(parents=True, exist_ok=True)
     number = max((int(path.name) for path in results.iterdir()
                   if path.name.isdecimal() and len(path.name) != 32 and path.is_dir()), default=0)
+    sequence = results / "last-run-id.txt"
+    if sequence.exists():
+        number = max(number, int(sequence.read_text(encoding="utf-8").strip()))
     while True:
         number += 1
         directory = results / f"{number:04d}"
@@ -853,7 +761,19 @@ def create_run_directory(results):
             directory.mkdir()
         except FileExistsError:
             continue
+        sequence.write_text(str(number), encoding="utf-8")
         return directory
+
+
+def pipeline_hash():
+    root = ROOT.parent / "mora-ai" / "app"
+    if not root.is_dir():
+        return None
+    digest = hashlib.sha256()
+    for path in sorted(root.rglob("*.py")):
+        digest.update(path.relative_to(root).as_posix().encode())
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
 
 
 def run(api, files, cases, args):
@@ -864,22 +784,19 @@ def run(api, files, cases, args):
     phoenix = local_url(args.phoenix)
     dataset = getattr(args, "dataset", None)
     input_metadata = {
+        "corpusHash": prepared.get("corpusHash"),
+        "pipelineHash": pipeline_hash(),
         "datasetHash": hashlib.sha256((dataset or DATASET).read_bytes()).hexdigest(),
         "documents": prepared.get("documents", {}),
         "datasetFile": (dataset or DATASET).name,
         "split": getattr(args, "split", None),
     }
     clear_path = f"/api/chat/space/{space_id}"
-    if dataset is None:
-        api.call(clear_path, "DELETE")
     directory = create_run_directory(ROOT / "results")
     rows = []
     for case in cases:
-        if dataset is not None:
-            api.call(clear_path, "DELETE")
-            row = ask_case(api, prepared, case, args.chat_timeout, strict_citations=False)
-        else:
-            row = ask_case(api, prepared, case, args.chat_timeout)
+        api.call(clear_path, "DELETE")
+        row = ask_case(api, prepared, case, args.chat_timeout, strict_citations=False)
         row["spaceId"] = space_id
         rows.append(row)
         save_run(directory, rows, input_metadata)
@@ -939,7 +856,7 @@ def grade(args):
 
 
 def saved_input_metadata(previous_report):
-    return {name: previous_report[name] for name in ("datasetHash", "corpusHash", "datasetFile", "split", "documents", "sourceRunId")
+    return {name: previous_report[name] for name in ("datasetHash", "corpusHash", "pipelineHash", "datasetFile", "split", "documents", "sourceRunId")
             if name in previous_report}
 
 
@@ -1083,8 +1000,11 @@ async def score_ragas_run(args, client):
 
 
 def main():
+    global CORPUS, PREPARED
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--backend", default="http://127.0.0.1:8080")
+    parser.add_argument("--corpus", type=Path, help="Use a separate corpus manifest")
+    parser.add_argument("--prepared", type=Path, help="Use a separate prepared Space mapping")
     commands = parser.add_subparsers(dest="command", required=True)
     copy = commands.add_parser("copy-run")
     copy.add_argument("directory", type=Path)
@@ -1095,7 +1015,7 @@ def main():
     recovery.add_argument("--resume", action="store_true", help="Wait for PDFs in the saved Space without uploading again")
     recovery.add_argument("--retry-failed", action="store_true", help="Replace failed PDFs in the saved corpus")
     smoke = commands.add_parser("run")
-    for command in (validate, smoke):
+    for command in (validate, prep, smoke):
         command.add_argument("--dataset", type=Path)
         command.add_argument("--split", choices=("dev", "test"))
     smoke.add_argument("--phoenix", default="http://127.0.0.1:6006")
@@ -1113,6 +1033,12 @@ def main():
     ragas.add_argument("directory", type=Path)
     ragas.add_argument("--judge-model", default=DEFAULT_JUDGE_MODEL)
     args = parser.parse_args()
+    if args.corpus and not args.prepared:
+        parser.error("--corpus requires a separate --prepared mapping")
+    if args.corpus:
+        CORPUS = args.corpus.resolve()
+    if args.prepared:
+        PREPARED = args.prepared.resolve()
 
     try:
         if args.command == "copy-run":

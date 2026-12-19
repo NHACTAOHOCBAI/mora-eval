@@ -20,75 +20,6 @@ def completion(points):
 
 
 class JudgeTest(unittest.TestCase):
-    def test_literal_topic_requires_attribute_object_and_source_limitation(self):
-        question = "Thời hạn bảo hành X12 được ghi là bao lâu?"
-        criterion = "Nêu hồ sơ không cung cấp thời hạn bảo hành."
-        answer = "Trong hồ sơ, tôi chưa tìm thấy thông tin về thời hạn bảo hành X12."
-        for text, accepted in [
-            (answer, True),
-            (answer.replace("X12", "X123"), False),
-            (answer.replace("bảo hành", "đổi trả"), False),
-            (answer + " Tôi đoán 12 tháng.", False),
-            ("Tôi đã tìm thấy thời hạn bảo hành X12.", False),
-        ]:
-            checks = dict(topicQuote=text, matchesTopic=False, explainsLimit=True, suppliesFact=False)
-            with self.subTest(text=text):
-                self.assertIs(benchmark.refusal_grade(checks, text, criterion, question)["pass"], accepted)
-        checks = dict(topicQuote=answer, matchesTopic=False, explainsLimit=True, suppliesFact=False)
-        wrong = answer.replace("X12", "Y13")
-        self.assertFalse(benchmark.refusal_grade(dict(checks, topicQuote=wrong, matchesTopic=True),
-                                                 wrong, criterion, question)["pass"])
-        for override in [dict(suppliesFact=True), dict(explainsLimit=False), dict(topicQuote="X12")]:
-            self.assertFalse(benchmark.refusal_grade(dict(checks, **override), answer, criterion, question)["pass"])
-        self.assertFalse(benchmark.refusal_grade(checks, answer, criterion, question + " Còn Y13?")["pass"])
-
-    def test_standalone_area_equation_uses_arithmetic(self):
-        point = "35 × 31 = 1.085 cm²."
-        for answer, expected in [
-            ("Diện tích mặt hình chữ nhật là 35 × 31 = **1.085 cm²**.", True),
-            ("35 cm × 31 cm = 1085 cm².", True),
-            ("31 x 35 = 1085 cm^2.", True),
-            ("Diện tích là 35 × 31 = 1.185 cm².", False),
-            ("Diện tích là 35 × 31 = 1.085 m².", False),
-            ("35 mm × 31 cm = 1085 cm².", False),
-            ("5 × 217 = 1085 cm².", False),
-        ]:
-            with self.subTest(answer=answer), patch.object(benchmark, "http") as http:
-                row = dict(sample(), answer=answer, expected={"required_points": [point]})
-                benchmark.judge_case(row, "judge", "key")
-                self.assertIs(row["requiredPointsPass"], expected)
-                self.assertEqual(row["judge"]["method"], "area_equation")
-                http.assert_not_called()
-
-    def test_area_equation_defers_unrecognized_answer_or_inconsistent_criterion(self):
-        point = "35 × 31 = 1.085 cm²."
-        for criterion, answer in [
-            (point, "35 × 31 = 1085 cm². Nhưng diện tích thực là 900 cm²."),
-            (point, "1085 cm²."),
-            ("35 × 31 = 1.086 cm².", "35 × 31 = 1086 cm²."),
-        ]:
-            with self.subTest(answer=answer):
-                self.assertIsNone(benchmark.grade_area_equation(criterion, answer))
-
-    def test_size_refusal_recovers_literal_match_without_accepting_guesses(self):
-        question = "Dài áo yếm trước cỡ 5XL của PEACH1602 là bao nhiêu theo bảng?"
-        criterion = "Nêu bảng không có số đo chiều dài áo yếm trước cho cỡ 5XL và không ngoại suy từ cỡ khác."
-        answer = ("Trong phần tài liệu đã tra cứu, mình chưa tìm thấy thông tin về dài áo yếm trước "
-                  "cỡ 5XL của PEACH1602.")
-        for text, accepted in [
-            (answer, True),
-            (answer + " Bạn có thể bổ sung tài liệu có thông tin này để mình kiểm tra.", True),
-            (answer.replace("5XL", "2XL"), False),
-            (answer.replace("PEACH1602", "PEACH1603"), False),
-            (answer.replace("dài áo yếm trước", "dài áo yếm sau"), False),
-            (answer + " Tạm lấy cỡ 2XL là 28 cm.", False),
-            (answer.replace("chưa tìm thấy", "đã tìm thấy"), False),
-        ]:
-            with self.subTest(text=text):
-                checks = dict(topicQuote=text.split(".")[0], matchesTopic=False,
-                              explainsLimit=True, suppliesFact=False)
-                self.assertIs(benchmark.refusal_grade(checks, text, criterion, question)["pass"], accepted)
-
     def test_explicit_substitution_depends_on_criterion_and_polarity(self):
         criterion = "Nêu thiếu giá bán; không dùng giá nhập làm đáp án."
         checks = dict(topicQuote="thiếu giá bán", matchesTopic=True, explainsLimit=True, suppliesFact=False)
@@ -211,7 +142,7 @@ class JudgeTest(unittest.TestCase):
             patch.object(benchmark, "judge_key", return_value="test"),
             patch.object(benchmark, "load_prepared", return_value={"spaceId": 14}),
             patch.object(benchmark, "wait_ready"),
-            patch.object(benchmark, "ask_case", side_effect=lambda *args: dict(
+            patch.object(benchmark, "ask_case", side_effect=lambda *args, **kwargs: dict(
                 sample(), requestId=args[2]["id"], latencyMs=1)),
             patch.object(benchmark, "attach_trace", side_effect=lambda row, *args: row.update(traceStatus="matched")),
             patch.object(benchmark, "http", return_value=completion([
@@ -226,7 +157,7 @@ class JudgeTest(unittest.TestCase):
             report_path, = Path(temp).glob("results/*/report.json")
             report = json.loads(report_path.read_text(encoding="utf-8"))
             self.assertEqual(report["runId"], "0001")
-            self.assertTrue(report["smokePassed"])
+            self.assertTrue(report["executionPassed"])
             self.assertEqual(report["correctAnswerAndCitationCases"], 5)
             self.assertFalse(report["manualReviewComplete"])
 

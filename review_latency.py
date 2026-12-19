@@ -19,16 +19,17 @@ def context_decisions(steps, sources):
         ranked = reranks.get(key, {}).get("chunks")
         limit = step.get("limit")
         top = sorted(ranked, key=lambda chunk: chunk["rank"])[:limit] if ranked is not None and limit else None
-        kept_text = [
+        retained = [
             dict(chunk, inFinalSources=(chunk["chunkId"] in final_ids if final_ids else None))
             for chunk in step["chunks"]
-            if chunk.get("decision") in {"rrf_text_coverage", "rrf_consensus"}
+            if chunk.get("decision") in {"rrf_text_coverage", "rrf_consensus", "rrf_diagram_label", "dense_acronym_text"}
         ]
         decisions.append({
             "round": key[0], "taskIndex": key[1],
             "rerankTopCount": len(top) if top is not None else None,
             "rerankTopDiagrams": sum(chunk["chunkType"] == "DIAGRAM" for chunk in top) if top is not None else None,
-            "retainedText": kept_text,
+            "retainedText": [chunk for chunk in retained if chunk["decision"] != "rrf_diagram_label"],
+            "retainedDiagrams": [chunk for chunk in retained if chunk["decision"] == "rrf_diagram_label"],
         })
     return decisions
 

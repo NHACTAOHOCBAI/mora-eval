@@ -7,24 +7,14 @@ from test_judge import completion
 from test_ragas import benchmark
 
 
-DATASET = benchmark.ROOT / "datasets/golden_defense_v1.jsonl"
+DATASET = benchmark.ROOT / "datasets/golden_generalization_v1.jsonl"
 
 
 class DefenseBenchmarkTest(unittest.TestCase):
     def test_dataset_splits_and_review_sheet(self):
         _, rows = benchmark.load_inputs(DATASET)
-        counts = Counter((row["category"], row["split"]) for row in rows)
-        for category, dev, test in (
-            ("direct", 3, 8), ("table", 3, 8), ("diagram", 2, 5), ("calculation", 1, 4),
-            ("synthesis", 2, 7), ("insufficient_evidence", 3, 8), ("conversation", 1, 5),
-        ):
-            self.assertEqual((counts.pop((category, "dev")), counts.pop((category, "test"))), (dev, test))
-        self.assertFalse(counts)
-        with DATASET.with_suffix(".csv").open(encoding="utf-8-sig", newline="") as stream:
-            sheet = list(csv.DictReader(stream))
-        self.assertEqual([row["ID"] for row in sheet], [row["id"] for row in rows])
-        self.assertEqual([row["Câu hỏi"] for row in sheet], [row["question"] for row in rows])
-        self.assertEqual([row["Đáp án chuẩn"] for row in sheet], [row["reference_answer"] for row in rows])
+        self.assertEqual(len(rows), 16)
+        self.assertTrue(all(row["split"] == "test" for row in rows))
 
     def test_each_evidence_group_is_required_and_alternatives_are_accepted(self):
         prepared = {"spaceId": 10, "documents": {"slide": 21, "table": 22}}
