@@ -1,6 +1,6 @@
-﻿# Mora RAG benchmark
+# Mora RAG benchmark
 
-Bộ mặc định phục vụ báo cáo hội đồng là `datasets/golden_defense_v1.jsonl`, gồm 45 câu test và 15 câu dev trên ba PDF gốc. Manifest là `datasets/corpus_smoke_v1.json`. Bản CSV dùng để duyệt câu hỏi. Các báo cáo lịch sử vẫn nằm trong `results/`.
+Bộ mặc định phục vụ báo cáo hội đồng là `datasets/golden_defense_v1.jsonl`, gồm 45 câu test và 15 câu dev trên ba PDF gốc. Manifest là `datasets/corpus_smoke_v1.json`. Bản CSV dùng để duyệt câu hỏi. Báo cáo mới sẽ được lưu trong `results/`.
 
 ## Benchmark phục vụ hội đồng
 
