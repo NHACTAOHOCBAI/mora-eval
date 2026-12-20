@@ -1,37 +1,58 @@
-# Mora RAG benchmark
+# MoRA RAG benchmark
 
-Bộ mặc định phục vụ báo cáo hội đồng là `datasets/golden_defense_v1.jsonl`, gồm 45 câu test và 15 câu dev trên ba PDF gốc. Manifest là `datasets/corpus_smoke_v1.json`. Bản CSV dùng để duyệt câu hỏi. Báo cáo mới sẽ được lưu trong `results/`.
+MoRA có hai bộ eval. Dev dùng để phân tích lỗi và tinh chỉnh. Test dùng để đánh giá phiên bản đã chốt trên PDF chưa từng dùng để phát triển. Mỗi bộ có manifest, câu hỏi và Space riêng.
 
-## Benchmark phục vụ hội đồng
+| Bộ | Manifest | Câu hỏi | Mapping tạo bởi `prepare` |
+| --- | --- | --- | --- |
+| Dev | `datasets/dev/corpus.json` | `datasets/dev/questions.jsonl` | `results/prepared-dev.json` |
+| Test | `datasets/test/corpus.json` | `datasets/test/questions.jsonl` | `results/prepared-test.json` |
 
-Chạy từ thư mục gốc workspace để kiểm tra dữ liệu defense.
+Dev hiện có 35 câu trên ba PDF defense đã dùng trong quá trình phát triển. Test cần sáu PDF nguồn mới và 70 câu đã duyệt trước khi chạy.
+
+## Chuẩn bị dữ liệu test
+
+| Nhóm | Dev | Test |
+| --- | ---: | ---: |
+| `direct` | 6 | 12 |
+| `table` | 6 | 12 |
+| `diagram` | 4 | 8 |
+| `calculation` | 4 | 8 |
+| `synthesis` | 5 | 10 |
+| `insufficient_evidence` | 6 | 12 |
+| `conversation` | 4 | 8 |
+
+Chọn slide hoặc tài liệu có sơ đồ, tài liệu có bảng và văn bản kỹ thuật. Rải câu hỏi qua các PDF. So với corpus dev, kiểm tra cả PDF trùng khớp và các bản khác của cùng tài liệu.
+
+1. Tạo `datasets/test/corpus.json` theo manifest dev. Đặt `version` là `test-v1`. Mỗi tài liệu có `key` riêng, đường dẫn tương đối tính từ manifest, số trang PDF và SHA-256.
+2. Tạo `datasets/test/questions.jsonl` theo schema của bộ dev, mỗi dòng một ca và có `split` bằng `test`. Giữ rubric đủ cụ thể để chấm từng ý. Dùng số trang PDF bắt đầu từ 1. Với ca hội thoại, điền lịch sử đủ để giải tham chiếu.
+3. Viết sáu ca test hỏi thông tin thiếu trong corpus và sáu ca hỏi thông tin có ở PDF ngoài phạm vi `selected_documents`. Ghi rõ giới hạn nguồn trong rubric. Rà tay đáp án và trang nguồn, sau đó khóa PDF, câu hỏi và rubric.
+
+## Chạy benchmark
+
+Chạy từ thư mục gốc workspace. Đổi `$moraEvalSplit` thành `test` khi bộ test đã có đủ dữ liệu.
 
 ```powershell
-.\eval\.venv\Scripts\python.exe eval/run_benchmark.py validate --split test
-.\eval\.venv\Scripts\python.exe eval/run_benchmark.py validate --split dev
+$moraEvalSplit = 'dev'
+.\eval\.venv\Scripts\python.exe eval/run_benchmark.py validate --split $moraEvalSplit
+.\eval\.venv\Scripts\python.exe eval/run_benchmark.py prepare --split $moraEvalSplit
 ```
 
-Bộ defense giữ nguyên nhãn lịch sử và đã được dùng trong quá trình phát triển. Dùng lại Space đã ghi trong `eval/results/prepared-defense-v1.json`. Chỉ chạy `prepare --split test` khi cần tạo chỉ mục mới.
+`prepare` cần backend, PostgreSQL, Qdrant, AI service với model đọc PDF, embedding và chat, cùng `MORA_EVAL_TOKEN`. Chỉ chạy `prepare` khi cần tạo Space hoặc lập chỉ mục lại. Dùng `prepare --split <split> --resume` để tiếp tục chờ hoặc `--retry-failed` để tải lại PDF lỗi.
 
-Cần backend, AI service, PostgreSQL và Qdrant đang hoạt động, các model đọc PDF, embedding, chat được cấu hình. Thiết lập `MORA_EVAL_TOKEN` và `OPENAI_API_KEY` trong terminal chạy benchmark. Giữ bí mật các giá trị này.
-
-Sau khi tài liệu READY, cấu hình terminal AI trước khi khởi động Uvicorn từ `mora-ai`.
+Sau khi PDF ở trạng thái READY, cấu hình trace theo Space đã chuẩn bị rồi khởi động lại AI service với cùng cấu hình model. Khởi động Phoenix và dùng thư mục capture mà runner đọc.
 
 ```powershell
-$env:EVAL_SPACE_ID = [string]((Get-Content ..\eval\results\prepared-defense-v1.json -Raw | ConvertFrom-Json).spaceId)
-$env:EVAL_CAPTURE_DIR = 'D:\Desktop\mora\eval\captures'
+$env:EVAL_SPACE_ID = [string]((Get-Content "eval/results/prepared-$moraEvalSplit.json" -Raw | ConvertFrom-Json).spaceId)
+$env:EVAL_CAPTURE_DIR = Join-Path (Get-Location) 'eval/captures'
 $env:EVAL_OTLP_ENDPOINT = 'http://127.0.0.1:6006/v1/traces'
 $env:RETRIEVAL_ENABLED = 'true'
-.\venv\Scripts\uvicorn.exe app.main:app --host 0.0.0.0 --port 8000
 ```
 
-Quay về terminal workspace để chạy và chấm RAGAS. Runner xóa hội thoại trong Space benchmark riêng trước mỗi câu hỏi.
+Từ terminal chạy benchmark đã có `MORA_EVAL_TOKEN` và `OPENAI_API_KEY`, dùng ID runner in ra để chấm RAGAS. Runner xóa hội thoại trong Space benchmark trước mỗi ca.
 
 ```powershell
-.\eval\.venv\Scripts\python.exe eval/run_benchmark.py run --split test
+.\eval\.venv\Scripts\python.exe eval/run_benchmark.py run --split $moraEvalSplit
 .\eval\.venv\Scripts\python.exe eval/run_benchmark.py ragas 'eval/results/<run-id>'
 ```
 
-Dùng ID thực tế mà runner in ra. `prepare --resume` tiếp tục chờ tài liệu, `prepare --retry-failed` tải lại tài liệu lỗi. Chạy `--help` để xem các tùy chọn `--corpus`, `--prepared`, `--dataset` và các lệnh chấm lại.
-
-Xem [hướng dẫn đọc báo cáo](BENCHMARK_GUIDE.md) và [kế hoạch cải tiến](BENCHMARK_IMPROVEMENT_PLAN.md).
+Đối chiếu số ca, số trace khớp, lỗi judge, split và hash đầu vào trong báo cáo. Để đo cải tiến, chạy baseline và bản mới trên cùng test với cùng cấu hình chấm. Runner vẫn hỗ trợ `--corpus`, `--prepared` trước lệnh con và `--dataset` sau lệnh con cho đầu vào tùy chỉnh.

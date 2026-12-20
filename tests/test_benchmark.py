@@ -1,16 +1,59 @@
 import unittest
+import hashlib
+import json
+import tempfile
 from collections import Counter
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from test_judge import completion
 from test_ragas import benchmark
 
 
-class DefenseBenchmarkTest(unittest.TestCase):
-    def test_default_defense_dataset_splits(self):
-        files, rows = benchmark.load_inputs()
+class BenchmarkInputsTest(unittest.TestCase):
+    def test_default_dev_dataset(self):
+        corpus, dataset, prepared = benchmark.split_inputs("dev")
+        files, rows = benchmark.load_inputs(corpus, dataset, "dev", all_in_split=True)
         self.assertEqual(set(files), {"doc_slide", "doc_table", "doc_tech"})
-        self.assertEqual(Counter(row["split"] for row in rows), {"dev": 15, "test": 45})
+        self.assertEqual(Counter(row["split"] for row in rows), {"dev": 35})
+        self.assertEqual(prepared.name, "prepared-dev.json")
+
+    def test_default_test_uses_its_own_inputs(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(benchmark, "ROOT", Path(temp)):
+            corpus, dataset, prepared = benchmark.split_inputs("test")
+            corpus.parent.mkdir(parents=True)
+            pdf = corpus.parent / "test.pdf"
+            pdf.write_bytes(b"test fixture")
+            document = {"path": pdf.name, "key": "test-doc", "pages": 1,
+                        "sha256": hashlib.sha256(pdf.read_bytes()).hexdigest()}
+            corpus.write_text(json.dumps({"documents": [document]}), encoding="utf-8")
+            row = {"id": "test-case", "split": "test", "reference_answer": "A fact.",
+                   "history": [], "selected_documents": ["test-doc"],
+                   "expected": {"behavior": "answer", "required_points": ["A fact."],
+                                "evidence": [{"document": "test-doc", "pages": [1]}]}}
+            dataset.write_text(json.dumps(row), encoding="utf-8")
+            self.assertEqual(prepared.name, "prepared-test.json")
+            with patch("sys.argv", ["run_benchmark.py", "validate", "--split", "test"]):
+                self.assertEqual(benchmark.main(), 0)
+            dataset.write_text(json.dumps(dict(row, split="dev")), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Expected split test"):
+                benchmark.load_inputs(corpus, dataset, "test", all_in_split=True)
+
+            dev_corpus, _, _ = benchmark.split_inputs("dev")
+            dev_corpus.parent.mkdir()
+            duplicate = dict(document, path="renamed.pdf")
+            dev_corpus.write_text(json.dumps({"documents": [duplicate]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "share a PDF"):
+                benchmark.validate_corpus_separation(corpus, dev_corpus)
+
+            prepared.parent.mkdir()
+            prepared.write_text(json.dumps({
+                "backend": "http://localhost:8080", "documents": {"test-doc": 1},
+                "corpusHash": hashlib.sha256(dev_corpus.read_bytes()).hexdigest(),
+            }), encoding="utf-8")
+            api = MagicMock(base="http://localhost:8080")
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                benchmark.load_prepared(api, {"test-doc": pdf}, corpus, prepared)
 
     def test_each_evidence_group_is_required_and_alternatives_are_accepted(self):
         prepared = {"spaceId": 10, "documents": {"slide": 21, "table": 22}}

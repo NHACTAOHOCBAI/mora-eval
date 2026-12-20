@@ -149,14 +149,20 @@ class JudgeTest(unittest.TestCase):
                 {"pass": True, "reason": "Present"}, {"pass": True, "reason": "Present"},
             ])) as request,
         ):
+            dataset = Path(temp) / "questions.jsonl"
+            dataset.write_text("{}\n", encoding="utf-8")
             args = SimpleNamespace(phoenix="http://localhost:6006", captures=Path(temp),
-                                   chat_timeout=1, trace_timeout=1, judge_model="test")
+                                   chat_timeout=1, trace_timeout=1, judge_model="test",
+                                   dataset=dataset, corpus=Path(temp) / "corpus.json",
+                                   prepared=Path(temp) / "prepared-test.json", split="test")
             cases = [{"id": str(index)} for index in range(5)]
             self.assertEqual(benchmark.run(MagicMock(), {}, cases, args), 0)
             self.assertEqual(request.call_count, 5)
             report_path, = Path(temp).glob("results/*/report.json")
             report = json.loads(report_path.read_text(encoding="utf-8"))
             self.assertEqual(report["runId"], "0001")
+            self.assertEqual(report["split"], "test")
+            self.assertEqual(report["datasetHash"], benchmark.hashlib.sha256(dataset.read_bytes()).hexdigest())
             self.assertTrue(report["executionPassed"])
             self.assertEqual(report["correctAnswerAndCitationCases"], 5)
             self.assertFalse(report["manualReviewComplete"])
