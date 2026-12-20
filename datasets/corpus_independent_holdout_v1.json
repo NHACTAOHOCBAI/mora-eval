@@ -1,0 +1,41 @@
+{
+  "version": "independent-holdout-v1",
+  "documents": [
+    {
+      "key": "quake",
+      "path": "independent_holdout_v1/quake.pdf",
+      "pages": 4,
+      "sha256": "1624bdd401face930087c74d55daf82a2bb129471cba0738c18dce2c071d4d49",
+      "source_url": "https://pubs.usgs.gov/unnumbered/70039541/report.pdf",
+      "source_pdf_pages": [
+        2,
+        3,
+        5,
+        6
+      ]
+    },
+    {
+      "key": "solar",
+      "path": "independent_holdout_v1/solar.pdf",
+      "pages": 2,
+      "sha256": "2363b8de41326927df5a2891b66488e23d83a7b0959a3f48700811230c2059fa",
+      "source_url": "https://www1.eere.energy.gov/solar/pdfs/31686.pdf",
+      "source_pdf_pages": [
+        1,
+        2
+      ]
+    },
+    {
+      "key": "lighting",
+      "path": "independent_holdout_v1/lighting.pdf",
+      "pages": 3,
+      "sha256": "b5b794f6c58f846d704ca3c6bb5fe2934cf0f8b72b726ee5a08fb91b9440b360",
+      "source_url": "https://www.energy.gov/sites/prod/files/2015/02/f20/taylor_lightingfacts_grainger2015.pdf",
+      "source_pdf_pages": [
+        3,
+        7,
+        14
+      ]
+    }
+  ]
+}

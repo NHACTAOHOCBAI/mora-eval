@@ -1,0 +1,81 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 2 /Kids [4 0 R 6 0 R] >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 623 >>
+stream
+BT /F 19 Tf 54 740 Td (Table A - Dry sensor readings) Tj ET
+BT /F 12 Tf 54 710 Td (Temperature in degrees Celsius) Tj ET
+54 645 156 38 re S
+BT /F 12 Tf 62 658 Td (Station) Tj ET
+210 645 156 38 re S
+BT /F 12 Tf 218 658 Td (Morning) Tj ET
+366 645 156 38 re S
+BT /F 12 Tf 374 658 Td (Afternoon) Tj ET
+54 607 156 38 re S
+BT /F 12 Tf 62 620 Td (Ridge) Tj ET
+210 607 156 38 re S
+BT /F 12 Tf 218 620 Td (11) Tj ET
+366 607 156 38 re S
+BT /F 12 Tf 374 620 Td (19) Tj ET
+54 569 156 38 re S
+BT /F 12 Tf 62 582 Td (Valley) Tj ET
+210 569 156 38 re S
+BT /F 12 Tf 218 582 Td (7) Tj ET
+366 569 156 38 re S
+BT /F 12 Tf 374 582 Td (17) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 627 >>
+stream
+BT /F 19 Tf 54 740 Td (Table B - Wet sensor readings) Tj ET
+BT /F 12 Tf 54 710 Td (Temperature in degrees Fahrenheit) Tj ET
+54 645 156 38 re S
+BT /F 12 Tf 62 658 Td (Station) Tj ET
+210 645 156 38 re S
+BT /F 12 Tf 218 658 Td (Morning) Tj ET
+366 645 156 38 re S
+BT /F 12 Tf 374 658 Td (Afternoon) Tj ET
+54 607 156 38 re S
+BT /F 12 Tf 62 620 Td (Ridge) Tj ET
+210 607 156 38 re S
+BT /F 12 Tf 218 620 Td (52) Tj ET
+366 607 156 38 re S
+BT /F 12 Tf 374 620 Td (64) Tj ET
+54 569 156 38 re S
+BT /F 12 Tf 62 582 Td (Valley) Tj ET
+210 569 156 38 re S
+BT /F 12 Tf 218 582 Td (45) Tj ET
+366 569 156 38 re S
+BT /F 12 Tf 374 582 Td (59) Tj ET
+endstream
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000000316 00000 n 
+0000000990 00000 n 
+0000001115 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+1793
+%%EOF
