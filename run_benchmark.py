@@ -20,9 +20,9 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parent
-CORPUS = ROOT / "datasets/corpus_generalization_v1.json"
-DATASET = ROOT / "datasets/golden_generalization_v1.jsonl"
-PREPARED = ROOT / "results/prepared-generalization-v1.json"
+CORPUS = ROOT / "datasets/corpus_smoke_v1.json"
+DATASET = ROOT / "datasets/golden_defense_v1.jsonl"
+PREPARED = ROOT / "results/prepared-defense-v1.json"
 SPACE_MARKER = "Dedicated Mora benchmark smoke-v1"
 DEFAULT_JUDGE_MODEL = "gpt-4o-mini"
 JUDGE_PROMPT = """Grade the candidate answer against each required point independently.

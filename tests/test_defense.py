@@ -1,4 +1,3 @@
-import csv
 import unittest
 from collections import Counter
 from unittest.mock import MagicMock, patch
@@ -7,14 +6,11 @@ from test_judge import completion
 from test_ragas import benchmark
 
 
-DATASET = benchmark.ROOT / "datasets/golden_generalization_v1.jsonl"
-
-
 class DefenseBenchmarkTest(unittest.TestCase):
-    def test_dataset_splits_and_review_sheet(self):
-        _, rows = benchmark.load_inputs(DATASET)
-        self.assertEqual(len(rows), 16)
-        self.assertTrue(all(row["split"] == "test" for row in rows))
+    def test_default_defense_dataset_splits(self):
+        files, rows = benchmark.load_inputs()
+        self.assertEqual(set(files), {"doc_slide", "doc_table", "doc_tech"})
+        self.assertEqual(Counter(row["split"] for row in rows), {"dev": 15, "test": 45})
 
     def test_each_evidence_group_is_required_and_alternatives_are_accepted(self):
         prepared = {"spaceId": 10, "documents": {"slide": 21, "table": 22}}

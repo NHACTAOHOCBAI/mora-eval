@@ -1,6 +1,6 @@
 ﻿# Hướng dẫn đánh giá benchmark
 
-Xem [README](README.md) để chuẩn bị và chạy bộ generalization v1. Các kết quả mới nằm trong `results/<run-id>`; `last-run-id.txt` giữ số thứ tự sau khi archive. Không chạy lại `prepare` nếu chỉ cần chấm lại báo cáo đã lưu.
+Xem [README](README.md) để chuẩn bị và chạy bộ defense. Các kết quả mới nằm trong `results/<run-id>`. `last-run-id.txt` lưu số thứ tự. Có thể chấm lại báo cáo đã lưu bằng dữ liệu trong thư mục lượt chạy.
 
 | File | Mục đích |
 |---|---|
@@ -12,4 +12,4 @@ Xem [README](README.md) để chuẩn bị và chạy bộ generalization v1. C�
 
 Judge đánh giá từng ý bắt buộc và xác minh nội dung từ chối. Citation Pass và Page Hit yêu cầu đủ nhóm trang trong nhãn. Faithfulness và Answer Relevancy chỉ chấm câu có trả lời; Context Precision và Recall chấm trên câu có đáp án tham chiếu khi có capture. Tách lỗi Judge với lỗi pipeline. Không so sánh trực tiếp mốc mới với kết quả archive do corpus, parser và tiêu chí chấm đã thay đổi.
 
-Dùng `run_benchmark.py judge <directory>` để chấm Judge lại, `ragas <directory>` để chấm RAGAS, `copy-run <directory>` để tạo bản sao trước khi chấm lại. `review_latency.py` so sánh các lượt dùng cùng dataset, corpus và cấu hình. Các dữ liệu gốc cũ nằm trong archive ghi trong README.
+Dùng `run_benchmark.py judge <directory>` để chấm Judge lại, `ragas <directory>` để chấm RAGAS, `copy-run <directory>` để tạo bản sao trước khi chấm lại. `review_latency.py` so sánh các lượt dùng cùng dataset, corpus và cấu hình. Báo cáo cùng capture của các bộ thử nghiệm trước vẫn nằm trong `results/`.
