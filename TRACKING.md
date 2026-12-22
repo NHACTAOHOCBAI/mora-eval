@@ -1,70 +1,48 @@
-# Theo dõi đánh giá MoRA
+﻿# Theo dõi đánh giá MoRA
 
-> **Nguyên tắc bắt buộc cho mọi kế hoạch và thay đổi MoRA. Không bao giờ tinh chỉnh hệ thống để khớp với bộ test hoặc tăng điểm benchmark bằng cách khai thác đặc điểm riêng của bộ test.**
->
-> - Dùng dev và tài liệu phát triển riêng để chọn prompt, retrieval, ngưỡng, cách chia chunk và phiên bản hệ thống. Cấm hard-code theo ID câu, tên PDF, số trang, cụm từ hoặc đáp án test. Giữ câu hỏi, đáp án và rubric test ngoài dữ liệu mà hệ thống sử dụng để trả lời.
-> - Chốt phiên bản MoRA, rubric và tiêu chí đo trước khi xem kết quả test. Khi so sánh các phiên bản, giữ cùng corpus, câu hỏi và cấu hình chấm. Cấm bỏ ca khó, đổi mẫu số hoặc nới rubric để đạt chỉ tiêu.
-> - Nếu đã dùng lỗi test để chọn hoặc thiết kế bản sửa, ghi lại việc đó và dùng một corpus độc lập mới để kiểm chứng khả năng tổng quát hóa. Nếu phát hiện lỗi nhãn thật, ghi bằng chứng, tăng phiên bản dataset và chấm lại tất cả các bản đem so sánh.
+> **Không bao giờ overfit để tăng điểm benchmark.** Dùng dev để chọn cách sửa. Khóa phiên bản MoRA, bộ câu hỏi và rubric trước khi chạy test. Cấm hard-code theo câu hỏi, tài liệu, trang hoặc đáp án test, đưa nhãn test vào hệ thống, bỏ ca khó hoặc đổi cách tính điểm để đạt chỉ tiêu. Nếu dùng kết quả test để chọn cách sửa, ghi lại và dùng một corpus độc lập mới để kiểm chứng khả năng tổng quát hóa. Nếu sửa lỗi nhãn, ghi bằng chứng, tăng phiên bản dataset và chấm lại các bản đem so sánh.
 
-## Trạng thái hiện tại
-
-Cập nhật ngày 22/12/2026. Bộ dev dùng để phân tích lỗi và tinh chỉnh. Bộ test v1 dùng để lấy số liệu chính cho hội đồng sau khi chốt phiên bản MoRA.
+## Dataset và trạng thái
 
 | Bộ | PDF | Có đáp án | Thiếu bằng chứng | Tổng |
 | --- | ---: | ---: | ---: | ---: |
-| Dev | 3 | 29 | 6 | 35 |
-| Test v1 | 6 | 58 | 12 | 70 |
+| [Dev](datasets/dev/corpus.json) | 3 | 29 | 6 | 35 |
+| [Test v1](datasets/test/corpus.json) | 6 | 58 | 12 | 70 |
 
-Đã rà đáp án, rubric, phép tính và trang nguồn. Hai corpus tách biệt theo đường dẫn và SHA-256. Hai lệnh `validate` và 22 unit test đã pass. Kết quả benchmark thực tế đang chờ lượt chạy đầu tiên.
+Đã rà nhãn và validate cả hai bộ. Giữ 35 ca dev làm bộ hồi quy cố định. Khi xác định được một lỗi lặp lại, có thể bổ sung 5–10 ca dev, ưu tiên PDF có bố cục khác và ghi riêng kết quả. **Test v1 chưa chạy.** [Hướng dẫn chạy](README.md)
 
-- [Câu hỏi dev](datasets/dev/questions.jsonl) và [manifest dev](datasets/dev/corpus.json).
-- [Câu hỏi test](datasets/test/questions.jsonl) và [manifest test](datasets/test/corpus.json).
-- [Lệnh chạy và cấu hình trace](README.md).
-
-## Mốc trước buổi báo cáo
-
-- [x] Chốt hai corpus riêng, soạn và rà dataset.
-- [ ] Chạy dev từ `prepare` đến `ragas`. Xác nhận PDF ở trạng thái READY, trace gắn đúng Space và judge chấm đủ ca.
-- [ ] Rà lỗi lặp lại trên dev và chốt phiên bản MoRA dùng để đánh giá. Nếu so sánh cải tiến, ghi phiên bản baseline và phiên bản mới.
-- [ ] Chạy test v1 với cấu hình đã chốt. Khi so sánh hai phiên bản, dùng cùng corpus, câu hỏi và cấu hình chấm.
-- [ ] Đối chiếu kết quả judge với PDF ở các ca bất đồng hoặc tiêu biểu. Chọn ví dụ trả lời đúng có dẫn trang, từ chối đúng và thất bại có nguyên nhân kiểm chứng được.
-- [ ] Điền bảng số liệu, chốt slide và tập demo.
-
-## Nhật ký lượt chạy
-
-Thêm một dòng sau mỗi lượt. Ghi phiên bản MoRA, model chat và judge, cấu hình retrieval và hash corpus/dataset từ báo cáo. Lưu run ID cùng các artifact cần đối chiếu như `report.json`, `samples.jsonl` và `ragas_report.json`.
-
-| Ngày | Run ID | Bộ | Phiên bản và cấu hình | Ca chạy / tổng | Trace khớp | Lỗi judge | Phát hiện và quyết định |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| — | — | Dev | — | — / 35 | — | — | Chờ lượt chạy đầu tiên |
-| — | — | Test v1 | — | — / 70 | — | — | Chờ phiên bản MoRA đã chốt |
-
-## Số liệu cho hội đồng
-
-### Mục tiêu đề xuất cho test v1
+## Mục tiêu trên test v1
 
 | Chỉ số | Mục tiêu |
 | --- | ---: |
-| Trả lời đủ ý và dẫn đúng trang | Ít nhất **47/58** câu (81,0%) |
-| Từ chối đúng khi thiếu bằng chứng | Ít nhất **10/12** ca (83,3%) |
-| Từ chối nhầm ở câu có đáp án | Tối đa **3/58** câu (5,2%) |
-| Độ phủ của lượt chạy | **70/70** ca thực thi thành công, **70/70** trace khớp, **0** lỗi judge |
+| Trả lời đủ ý và dẫn đúng trang | ≥ 47/58 |
+| Từ chối đúng khi thiếu bằng chứng | ≥ 10/12 |
+| Từ chối nhầm ở câu có đáp án | ≤ 3/58 |
+| Trả lời dữ kiện thiếu căn cứ | 0/12 |
+| Ca thực thi thành công và trace khớp | 70/70 mỗi chỉ số, 0 lỗi judge |
+| Độ trễ p95 | ≤ 25 giây |
+| RAGAS Faithfulness | ≥ 0,90 |
+| RAGAS Context Precision | ≥ 0,75 |
+| RAGAS Context Recall | ≥ 0,95 |
+| RAGAS Answer Relevancy VI | ≥ 0,65 |
 
-Đây là mục tiêu nội bộ cho kỳ báo cáo. Dùng lượt baseline để xác định mức cải thiện và ghi p95 cùng số mẫu hợp lệ, cấu hình và điều kiện chạy. So sánh p95 trên cùng điều kiện và giải thích nếu độ trễ tăng. Trình bày kết quả thực tế kể cả khi thấp hơn mục tiêu. Báo cáo số ca theo từng nhóm vì mẫu số nhỏ, đặc biệt mỗi ca thiếu bằng chứng tương ứng khoảng 8,3 điểm phần trăm.
+Đây là mục tiêu nội bộ. Khi báo cáo, ghi kết quả thực tế, mẫu số và độ trễ trên cùng điều kiện chạy. Với RAGAS, ghi trung bình và độ phủ từng chỉ số, mục tiêu **ít nhất 55/58 ca và 0 lỗi**. 12 ca thiếu bằng chứng được chấm bằng rubric từ chối. Theo dõi thêm Answer Relevancy mặc định để đối chiếu.
 
-### Kết quả thực tế
+Khi so sánh hai bản, dùng cùng test và cấu hình chấm. RAGAS baseline dùng phiên bản `0.4.4`, judge `gpt-4o-mini`, embedding `text-embedding-3-small`, strictness `3` và context `text+diagramPosition`. Khi độ phủ khác nhau, kiểm tra thêm điểm trên các ca có điểm ở cả hai lượt. [Cấu hình và điểm RAGAS baseline](results/0001/ragas_report.json)
 
-| Chỉ số trên test v1 | Baseline | Bản báo cáo |
-| --- | ---: | ---: |
-| Trả lời đủ ý và dẫn đúng trang | — / 58 | — / 58 |
-| Từ chối đúng khi thiếu bằng chứng | — / 12 | — / 12 |
-| Từ chối nhầm với câu có đáp án | — / 58 | — / 58 |
-| Độ trễ p95 và số mẫu hợp lệ | — | — |
+## Nhật ký dev
 
-Ghi số ca thực thi lỗi, thiếu trace hoặc chưa được chấm cạnh bảng. Nếu có chấm tay, lưu lý do và trang nguồn cho mỗi ca có kết quả khác judge.
+Hai lượt chạy cùng Space 27, corpus, dataset và judge. Mỗi lượt có 35/35 ca thực thi, 35/35 trace khớp, 0 lỗi judge và 0/6 ca trả lời dữ kiện thiếu căn cứ.
 
-## Duy trì sau báo cáo
+| Run | Đủ ý và đúng trang | Từ chối đúng | Từ chối nhầm | p95 | Quyết định |
+| --- | ---: | ---: | ---: | ---: | --- |
+| [0001](results/0001/report.json) | 24/29 | 2/6 | 1/29 | 26,80 giây | Baseline |
+| [0002](results/0002/report.json) | 19/29 | 5/6 | 4/29 | 14,47 giây | Khôi phục baseline vì hồi quy trên ca có đáp án |
 
-- Dùng dev để tái hiện lỗi và thử thay đổi. Ghi phát hiện, nguyên nhân đã kiểm chứng và run dùng để kiểm tra lại.
-- Giữ cố định PDF, câu hỏi và rubric của test v1 khi đo hồi quy. Nếu sửa nhãn hoặc thay tài liệu, tăng phiên bản test, ghi thay đổi và chạy lại các bản cần so sánh.
-- Nếu kết quả test v1 được dùng để quyết định cách sửa hệ thống, ghi rõ vai trò của test v1 trong lịch sử và chuẩn bị bộ PDF độc lập cho lần đánh giá khả năng tổng quát hóa tiếp theo.
+Ở `0001`, bốn ca rơi về câu từ chối chung do xác thực cụm chủ đề (ba `unsafe_topic`, một `ungrounded_topic`). `0002` sửa prompt tổng hợp và đạt thêm ba ca từ chối đúng, nhưng mất năm ca từng đủ ý và đúng trang. Một lượt đối chiếu chưa đủ để quy toàn bộ chênh lệch cho prompt. RAGAS baseline hoàn tất với 29 ca có chỉ số được tính và 0 lỗi. Ghi run ID, phiên bản, cấu hình và hash đầu vào cho mỗi lượt mới trong báo cáo tương ứng.
+
+## Việc tiếp theo
+
+1. Thử xử lý cụm chủ đề sau khi hệ thống đã quyết định từ chối. Giữ bước xác thực và đo lại trên đủ 35 ca dev.
+2. Chốt bản dựa trên dev. Để báo cáo mức cải thiện, chạy baseline và bản chốt trên cùng test v1.
+3. Rà tay các ca tiêu biểu hoặc bất đồng với judge. Đưa số liệu test thực đo và các ví dụ có trang nguồn vào báo cáo hội đồng.
