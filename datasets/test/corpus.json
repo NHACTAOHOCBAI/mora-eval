@@ -1,0 +1,47 @@
+{
+  "version": "test-v1",
+  "documents": [
+    {
+      "key": "gd20",
+      "path": "../../../mora-data/test/invt-gd20-huong-dan-co-ban.pdf",
+      "pages": 2,
+      "sha256": "775bf9352d7974d6d2b01738ed2e8e8f2b7ecf4cbc03b428115680bee3326992",
+      "source_url": "https://vncontrol.vn/wp-content/uploads/documents/GD20_0_75_2_2kW-_Huong_dan_co_ban.pdf"
+    },
+    {
+      "key": "gd200a",
+      "path": "../../../mora-data/test/invt-gd200a-thong-so.pdf",
+      "pages": 2,
+      "sha256": "18c119b074fbfb50dfe4c0aef814985f5276fb49f71660c107d34489ebe06478",
+      "source_url": "https://vncontrol.vn/wp-content/uploads/documents/GD200A-Thong_so_ky_thuat.pdf"
+    },
+    {
+      "key": "ec20",
+      "path": "../../../mora-data/test/ec20-catalogue.pdf",
+      "pages": 4,
+      "sha256": "f7cb02b0ed9f7c5efee054f26f6c35ef02fea083537252c3abbac258578220ac",
+      "source_url": "https://vncontrol.vn/wp-content/uploads/documents/Catalog_EC20.pdf"
+    },
+    {
+      "key": "lora",
+      "path": "../../../mora-data/test/lora-mesh-giam-sat-canh-bao-chay.pdf",
+      "pages": 11,
+      "sha256": "f7923532111e859bad4d6b3326076a0798e24f665d533b8eed7fc297b9dcc6e0",
+      "source_url": "https://jte.edu.vn/index.php/jte/article/download/1279/1391/12250"
+    },
+    {
+      "key": "solar",
+      "path": "../../../mora-data/test/mo-hinh-san-luong-dien-mat-troi.pdf",
+      "pages": 8,
+      "sha256": "49080a17d1becdbef7552f05cbba66c77146e62ee3da96e26a1364523bf69572",
+      "source_url": "https://jte.edu.vn/index.php/jte/article/download/302/246"
+    },
+    {
+      "key": "lab",
+      "path": "../../../mora-data/test/mo-phong-buom-ga-labview.pdf",
+      "pages": 10,
+      "sha256": "ac958ceacc8e57c82880a7c8fee12749d90e1c2fcb1cc3d8d3629811e45b7ae9",
+      "source_url": "https://jte.edu.vn/index.php/jte/article/download/1841/1423"
+    }
+  ]
+}

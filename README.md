@@ -1,5 +1,7 @@
 # MoRA RAG benchmark
 
+[Theo dõi tiến độ, nhật ký chạy và số liệu báo cáo](TRACKING.md)
+
 MoRA có hai bộ eval. Dev dùng để phân tích lỗi và tinh chỉnh. Test dùng để đánh giá phiên bản đã chốt trên PDF chưa từng dùng để phát triển. Mỗi bộ có manifest, câu hỏi và Space riêng.
 
 | Bộ | Manifest | Câu hỏi | Mapping tạo bởi `prepare` |
@@ -7,9 +9,9 @@ MoRA có hai bộ eval. Dev dùng để phân tích lỗi và tinh chỉnh. Test
 | Dev | `datasets/dev/corpus.json` | `datasets/dev/questions.jsonl` | `results/prepared-dev.json` |
 | Test | `datasets/test/corpus.json` | `datasets/test/questions.jsonl` | `results/prepared-test.json` |
 
-Dev hiện có 35 câu trên ba PDF defense đã dùng trong quá trình phát triển. Test cần sáu PDF nguồn mới và 70 câu đã duyệt trước khi chạy.
+Dev có 35 câu trên ba PDF đã dùng trong quá trình phát triển. Test v1 có 70 câu trên sáu PDF tiếng Việt riêng trong `mora-data/test/`. Manifest test ghi URL nguồn, số trang và SHA-256 của từng PDF.
 
-## Chuẩn bị dữ liệu test
+## Cơ cấu bộ test
 
 | Nhóm | Dev | Test |
 | --- | ---: | ---: |
@@ -29,7 +31,7 @@ Chọn slide hoặc tài liệu có sơ đồ, tài liệu có bảng và văn b
 
 ## Chạy benchmark
 
-Chạy từ thư mục gốc workspace. Đổi `$moraEvalSplit` thành `test` khi bộ test đã có đủ dữ liệu.
+Chạy từ thư mục gốc workspace. Đặt `$moraEvalSplit` thành `dev` để tinh chỉnh hoặc `test` để đánh giá phiên bản đã chốt.
 
 ```powershell
 $moraEvalSplit = 'dev'
